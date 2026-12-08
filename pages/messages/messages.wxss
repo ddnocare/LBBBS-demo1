@@ -1,0 +1,11 @@
+.page { min-height: 100vh; background: #F5F2EC; }
+.nav { height: 84rpx; background: #fff; border-bottom: 1rpx solid #E8E2D6; display: flex; align-items: center; justify-content: center; font-size: 32rpx; font-weight: 600; position: relative; }
+.back { position: absolute; left: 24rpx; font-size: 44rpx; }
+.tools { display: flex; justify-content: flex-end; gap: 28rpx; padding: 18rpx 24rpx 0; font-size: 24rpx; color: var(--gold); }
+.list { padding: 20rpx; }
+.msg { background: #fff; border: 1rpx solid #E8E2D6; border-radius: 14rpx; padding: 24rpx; margin-bottom: 16rpx; }
+.msg.unread { border-left: 6rpx solid #A6844F; }
+.t { font-size: 28rpx; font-weight: 600; }
+.b { font-size: 24rpx; color: #6F6A5F; margin-top: 10rpx; line-height: 1.7; }
+.f { font-size: 20rpx; color: #8D887C; margin-top: 14rpx; }
+.empty { text-align: center; color: #8D887C; padding: 140rpx 0; }

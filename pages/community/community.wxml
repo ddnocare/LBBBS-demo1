@@ -1,0 +1,49 @@
+<view class="page">
+  <view class="head"><text>萝卜社区</text><text class="new" bindtap="newPost">发起话题</text></view>
+  <scroll-view class="tags" scroll-x>
+    <view class="chip {{item === cat ? 'on' : ''}}" wx:for="{{cats}}" wx:key="*this" data-name="{{item}}" bindtap="switchCat">{{item}}</view>
+  </scroll-view>
+
+  <block wx:if="{{!detail}}">
+    <scroll-view class="list" scroll-y>
+      <view class="post" wx:for="{{posts}}" wx:key="id" data-id="{{item.id}}" bindtap="openPost">
+        <text class="tag">{{item.cat}}</text>
+        <view class="t">{{item.title}}</view>
+        <view class="b">{{item.body}}</view>
+        <view class="pp" wx:if="{{item.product}}" data-code="{{item.product}}" catchtap="goProduct">同款商品 {{item.product}} ›</view>
+        <view class="m">{{item.author}} · {{item.likes}} 赞 · {{item.comments}} 评论</view>
+      </view>
+    </scroll-view>
+  </block>
+
+  <block wx:else>
+    <scroll-view class="list" scroll-y>
+      <view class="detail">
+        <text class="tag">{{detail.cat}}</text>
+        <view class="dt">{{detail.title}}</view>
+        <view class="dm">{{detail.author}} · {{detail.likes}} 赞 · {{detail.comments}} 评论</view>
+        <view class="db">{{detail.body}}</view>
+        <view class="dbtns"><view bindtap="like">点赞 {{detail.likes}}</view><view bindtap="openComment">写回复</view></view>
+        <view class="ctitle">全部回复</view>
+        <view class="comment" wx:for="{{comments}}" wx:key="id"><text>{{item.author}}</text><view>{{item.body}}</view></view>
+        <view class="no-comment" wx:if="{{!comments.length}}">还没有回复，来说两句吧</view>
+      </view>
+    </scroll-view>
+  </block>
+
+  <view class="mask" wx:if="{{showComment}}" bindtap="closeComment">
+    <view class="modal" catchtap="noop">
+      <view class="mt">写回复</view>
+      <textarea placeholder="友善地分享你的想法" bindinput="onComment" />
+      <view class="ma"><view bindtap="closeComment">取消</view><view class="primary" bindtap="sendComment">发布回复</view></view>
+    </view>
+  </view>
+  <view class="mask" wx:if="{{showModal}}" bindtap="closeModal">
+    <view class="modal" catchtap="noop">
+      <view class="mt">{{modalTitle}}</view>
+      <input wx:if="{{showModal && modalType === 'post'}}" placeholder="标题" bindinput="onTitle" />
+      <textarea wx:if="{{showModal && modalType === 'post'}}" placeholder="分享你的经验或问题" bindinput="onBody" />
+      <view class="ma"><view bindtap="closeModal">取消</view><view class="primary" bindtap="publish">{{modalType === 'post' ? '发布' : '提交'}}</view></view>
+    </view>
+  </view>
+</view>

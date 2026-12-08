@@ -1,0 +1,11 @@
+.scroll { height: calc(100vh - 88rpx); padding: 20rpx 24rpx; box-sizing: border-box; }
+.item { display: flex; align-items: center; gap: 20rpx; padding: 18rpx; margin-bottom: 16rpx; background: #fff; border-radius: 16rpx; }
+.item image { width: 140rpx; height: 140rpx; background: var(--line); border-radius: 10rpx; }
+.item .info { flex: 1; }
+.item .nm { font-size: 28rpx; font-weight: 600; }
+.item .meta { font-size: 22rpx; color: var(--muted); margin: 8rpx 0; }
+.item .price { font-size: 28rpx; color: var(--gold); font-weight: 600; }
+.item .del { font-size: 24rpx; color: #B25C4A; }
+.clear { text-align: center; font-size: 26rpx; color: var(--muted); padding: 30rpx; }
+.empty { text-align: center; color: var(--muted); font-size: 26rpx; padding: 120rpx 0; }
+.empty .link { color: var(--gold); margin-top: 20rpx; }

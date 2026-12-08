@@ -1,0 +1,67 @@
+<view class="page">
+  <view class="nav"><view class="nav-title">个人中心</view><view class="nav-caps"><view class="more">···</view><view class="round">◎</view></view></view>
+  <scroll-view class="scroll" scroll-y>
+    <view class="user">
+      <view class="avatar">萝</view>
+      <view class="user-info"><view class="nick">{{logged ? nickname : '请点击登录'}}</view><view class="tip">{{logged ? '欢迎回到萝卜BBS' : '注册/登录享更多特权'}}</view></view>
+      <view class="login-btn" bindtap="showAuth">{{logged ? '已登录' : '立即登录'}}</view>
+    </view>
+    <view class="member-card">
+      <view><view class="mc-name">{{levelName}}</view><view class="mc-sub">积分 {{points}} · 优惠券 {{couponsCount}} 张</view></view>
+      <view class="mc-level">{{level}}</view>
+    </view>
+    <view class="panel">
+      <view class="panel-title">我的功能</view>
+      <view class="funcs">
+        <view class="func" wx:for="{{funcs}}" wx:key="key" data-key="{{item.key}}" bindtap="onFunc">
+          <image class="func-icon-img" src="{{item.icon}}" mode="aspectFit" /><text>{{item.name}}</text>
+        </view>
+      </view>
+    </view>
+    <view class="panel">
+      <view class="panel-title">我的询价</view>
+      <view class="row" wx:for="{{inquiries}}" wx:key="*this"><text>{{item}}</text><text>待回复</text></view>
+      <view class="row" wx:if="{{!inquiries.length}}"><text>暂无询价记录</text><text>›</text></view>
+    </view>
+    <view class="panel">
+      <view class="row" bindtap="goCommunity"><text>萝卜社区</text><text>›</text></view>
+      <view class="row" bindtap="goLogin"><text>{{logged ? '账号与安全' : '登录 / 注册'}}</text><text>›</text></view>
+      <view class="row" data-key="about" bindtap="onFunc"><text>关于萝卜BBS</text><text>›</text></view>
+    </view>
+  </scroll-view>
+
+  <view class="mask" wx:if="{{showAuthModal}}">
+    <view class="modal">
+      <view class="modal-title">微信授权</view>
+      <view class="modal-body"><view class="brand">萝</view><view class="brand-name">萝卜BBS</view>
+      <view class="permission-title">申请获取以下权限</view><view class="permission">获取您的公开信息（头像、昵称等）</view></view>
+      <view class="modal-actions"><view class="cancel" bindtap="hideAuth">取消</view><view class="confirm" bindtap="login">确认授权</view></view>
+    </view>
+  </view>
+  <view class="mask" wx:if="{{showProfile}}">
+    <view class="modal">
+      <view class="modal-title">编辑资料</view>
+      <view class="modal-body"><input class="nick-input" value="{{nickname}}" bindinput="onNick" placeholder="输入昵称" /></view>
+      <view class="modal-actions"><view class="cancel" bindtap="hideProfile">取消</view><view class="confirm" bindtap="saveProfile">保存</view></view>
+    </view>
+  </view>
+  <view class="mask" wx:if="{{showReserve}}" bindtap="hideReserve">
+    <view class="modal" catchtap="noop">
+      <view class="modal-title">预约上门量尺</view>
+      <view class="modal-body">
+        <input class="nick-input" data-field="name" bindinput="onReserveInput" placeholder="怎么称呼您" />
+        <input class="nick-input" data-field="phone" bindinput="onReserveInput" placeholder="手机号（选填，便于回电）" />
+        <input class="nick-input" data-field="time" bindinput="onReserveInput" placeholder="预计时间，例如：本周末" />
+      </view>
+      <view class="modal-actions"><view class="cancel" bindtap="hideReserve">取消</view><view class="confirm" bindtap="submitReserve">提交预约</view></view>
+    </view>
+  </view>
+  <view class="mask" wx:if="{{showAbout}}">
+    <view class="modal">
+      <view class="modal-title">关于萝卜BBS</view>
+      <view class="modal-body"><view class="brand">萝</view><view class="brand-name">萝卜BBS</view>
+      <view class="about-text">一个关于原木家具与生活方式的分享空间。记录木材、工艺与真实案例，也欢迎发起话题交流。版本 1.2.0</view></view>
+      <view class="modal-actions"><view class="confirm" bindtap="hideAbout">关闭</view></view>
+    </view>
+  </view>
+</view>

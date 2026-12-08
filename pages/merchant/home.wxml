@@ -1,0 +1,26 @@
+<view class="page">
+  <view class="nav">商家工作台</view>
+  <view wx:if="{{!merchant}}" class="empty">
+    <view>商家账号登录</view>
+    <view class="hint">使用商家手机号与密码进入工作台</view>
+    <input class="input" placeholder="商家手机号" bindinput="onPhone" />
+    <input class="input" placeholder="密码" password bindinput="onPassword" />
+    <view class="btn" bindtap="login">登录商家工作台</view>
+  </view>
+  <scroll-view scroll-y class="body" wx:else>
+    <view class="hero">
+      <view class="title">今日概览</view>
+      <view class="grid" wx:if="{{stats}}">
+        <view class="cell"><view class="num">{{stats.pending}}</view><view class="lab">待处理</view></view>
+        <view class="cell"><view class="num">{{stats.inTransit}}</view><view class="lab">在途</view></view>
+        <view class="cell"><view class="num">{{stats.done}}</view><view class="lab">已完成</view></view>
+        <view class="cell"><view class="num">{{stats.inquiries}}</view><view class="lab">待回咨询</view></view>
+      </view>
+    </view>
+    <view class="entry" bindtap="goOrders"><view>订单处理<view class="sub">接单 · 发货</view></view><view class="arrow">›</view></view>
+    <view class="entry" bindtap="goAfterSales"><view>售后处理<view class="sub">进度 · 回复</view></view><view class="arrow">›</view></view>
+    <view class="entry" bindtap="goService"><view>咨询回复<view class="sub">询价 · 客服</view></view><view class="arrow">›</view></view>
+    <view class="entry" bindtap="goProduct"><view>商品与分类<view class="sub">新增 · 编辑 · 上下架</view></view><view class="arrow">›</view></view>
+    <view class="logout" bindtap="logout">退出商家模式</view>
+  </scroll-view>
+</view>

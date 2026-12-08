@@ -1,0 +1,39 @@
+<view class="page">
+  <view class="nav"><view class="back" bindtap="back">‹</view>搜索</view>
+  <view class="search-bar"><image class="ico-img" src="{{icons.search}}" mode="aspectFit" /><input value="{{query}}" bindinput="onInput" placeholder="搜索商品 / 案例 / 话题" /></view>
+
+  <block wx:if="{{query}}">
+    <view class="tabs">
+      <view class="tab {{tab === 'product' ? 'on' : ''}}" data-tab="product" bindtap="switchTab">商品 {{products.length}}</view>
+      <view class="tab {{tab === 'case' ? 'on' : ''}}" data-tab="case" bindtap="switchTab">案例 {{cases.length}}</view>
+      <view class="tab {{tab === 'post' ? 'on' : ''}}" data-tab="post" bindtap="switchTab">话题 {{posts.length}}</view>
+    </view>
+    <scroll-view class="scroll" scroll-y>
+      <view class="state {{status}}" wx:if="{{status === 'loading' || status === 'error'}}">{{statusText}}<text class="retry" wx:if="{{status === 'error'}}" bindtap="retry">重试</text></view>
+      <view class="state empty" wx:if="{{status === 'empty'}}">没有找到相关内容</view>
+      <view class="products" wx:if="{{tab === 'product'}}">
+        <view class="product" wx:for="{{products}}" wx:key="code" data-code="{{item.code}}" bindtap="goDetail">
+          <image src="{{item.img}}" mode="aspectFit" />
+          <view class="info"><view class="nm">{{item.code}}{{item.name}}</view><view class="meta">{{item.material}} · {{item.size}}</view><view class="price">¥{{item.price}}</view></view>
+        </view>
+        <view class="empty" wx:if="{{!products.length}}">没有找到相关商品</view>
+      </view>
+      <view wx:if="{{tab === 'case'}}">
+        <view class="row" wx:for="{{cases}}" wx:key="id" data-id="{{item.id}}" bindtap="goCase"><view class="rt">{{item.title}}</view><view class="rd">{{item.material}} · {{item.place}}</view></view>
+        <view class="empty" wx:if="{{!cases.length}}">没有找到相关案例</view>
+      </view>
+      <view wx:if="{{tab === 'post'}}">
+        <view class="row" wx:for="{{posts}}" wx:key="id" data-id="{{item.id}}" bindtap="goPost"><view class="rt">{{item.title}}</view><view class="rd">{{item.cat}} · {{item.author}}</view></view>
+        <view class="empty" wx:if="{{!posts.length}}">没有找到相关话题</view>
+      </view>
+    </scroll-view>
+  </block>
+
+  <scroll-view class="scroll" scroll-y wx:else>
+    <view class="panel"><view class="pt">热门搜索</view><view class="words"><view class="word" wx:for="{{hotWords}}" wx:key="*this" data-word="{{item}}" bindtap="hot">{{item}}</view></view></view>
+    <view class="panel"><view class="pt">搜索历史<text class="clear" wx:if="{{history.length}}" bindtap="clearHistory">清空</text></view>
+      <view class="row" wx:for="{{history}}" wx:key="*this" data-word="{{item}}" bindtap="hot"><view class="rt">{{item}}</view><view class="arrow">›</view></view>
+      <view class="empty" wx:if="{{!history.length}}">暂无历史</view>
+    </view>
+  </scroll-view>
+</view>

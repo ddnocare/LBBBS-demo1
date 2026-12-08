@@ -1,0 +1,9 @@
+.page { min-height: 100vh; background: #F5F2EC; padding: 90rpx 40rpx; }
+.brand { width: 110rpx; height: 110rpx; line-height: 110rpx; border-radius: 50%; background: #A6844F; color: #fff; text-align: center; font-size: 40rpx; margin: 0 auto 24rpx; }
+.title { text-align: center; font-size: 36rpx; font-weight: 600; margin-bottom: 60rpx; }
+.field { display: flex; align-items: center; background: #fff; border: 1rpx solid #E8E2D6; border-radius: 14rpx; padding: 20rpx; margin-bottom: 24rpx; }
+.field text { width: 130rpx; font-size: 26rpx; color: #8D887C; }
+.field input { flex: 1; font-size: 28rpx; }
+.field .code { font-size: 24rpx; color: #A6844F; }
+.agree { font-size: 22rpx; color: #8D887C; margin: 20rpx 0 40rpx; }
+.btn { background: #A6844F; color: #fff; text-align: center; padding: 26rpx; border-radius: 48rpx; font-size: 30rpx; }

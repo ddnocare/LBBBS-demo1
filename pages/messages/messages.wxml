@@ -1,0 +1,11 @@
+<view class="page">
+  <view class="nav"><view class="back" bindtap="back">‹</view>消息中心</view>
+  <view class="tools" wx:if="{{messages.length}}"><text bindtap="readAll">全部标为已读</text><text bindtap="clearAll">清空消息</text></view>
+  <view class="list">
+    <view class="msg {{item.read ? '' : 'unread'}}" wx:for="{{messages}}" wx:key="id" data-i="{{index}}" bindtap="read">
+      <view class="t">{{item.title}}</view><view class="b">{{item.body}}</view><view class="f">{{item.time}}{{item.link ? ' · 点击查看 ›' : ''}}</view>
+    </view>
+    <view class="state empty" wx:if="{{status === 'empty'}}">暂无消息</view>
+    <view class="state {{status}}" wx:if="{{status === 'loading' || status === 'error'}}">{{statusText}}<text class="retry" wx:if="{{status === 'error'}}" bindtap="retry">重试</text></view>
+  </view>
+</view>

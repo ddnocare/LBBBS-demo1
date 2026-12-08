@@ -1,0 +1,42 @@
+services:
+  api:
+    build: .
+    ports:
+      - "9124:9124"
+    environment:
+      NODE_ENV: production
+      NODE_OPTIONS: --experimental-sqlite
+      PORT: 9124
+      HOST: 0.0.0.0
+      LB_DB_PATH: /data/lbbbs.sqlite
+      LB_BACKUP_DIR: /data/backups
+      LB_CORS_ORIGIN: ${LB_CORS_ORIGIN:-*}
+      LB_PAY_SECRET: ${LB_PAY_SECRET:-change-me}
+      REDIS_URL: redis://redis:6379
+      LB_REDIS_PREFIX: lbbbs:
+      LB_RATE_LIMIT_ENABLED: "true"
+    volumes:
+      - lbbbs-data:/data
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9124/api/ready"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    command: redis-server --appendonly yes
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  lbbbs-data:
+  redis-data:

@@ -1,0 +1,19 @@
+<view class="page">
+  <view class="nav"><view class="back" bindtap="back">‹</view>客服咨询</view>
+  <scroll-view class="chat-list" scroll-y scroll-into-view="{{'msg' + (messages.length - 1)}}">
+    <view class="tip">萝卜家具顾问 · 通常几分钟内回复</view>
+    <view class="bubble bot" wx:if="{{!messages.length}}">你好，我是萝卜BBS 家具顾问，想了解哪款家具呢？</view>
+    <block wx:for="{{messages}}" wx:key="index">
+      <view class="bubble {{item.from}}" wx:if="{{!item.code}}" id="{{'msg' + index}}">{{item.text}}</view>
+      <view class="bubble bot product" wx:else id="{{'msg' + index}}" data-code="{{item.code}}" bindtap="goDetail"><view>{{item.text}}</view><view class="pn">查看推荐商品 ›</view></view>
+    </block>
+  </scroll-view>
+  <view class="tip" wx:if="{{status === 'CLOSED'}}">本次客服会话已结束，如需继续咨询请重新发起</view>
+  <block wx:if="{{status !== 'CLOSED'}}">
+    <view class="quick"><text wx:for="{{['这款桌子是什么木材？','多久可以发货？','可以定制尺寸吗？']}}" wx:key="*this" data-q="{{item}}" bindtap="send">{{item}}</text></view>
+    <view class="input-row"><input bindinput="onInput" placeholder="输入你的问题" confirm-type="send" bindconfirm="send" /><view class="send" bindtap="send">发送</view></view>
+  </block>
+  <view class="rate" wx:if="{{status === 'CLOSED' && rated}}">本次服务已评价 {{rating}} 星</view>
+  <view class="rate rateable" wx:if="{{status === 'CLOSED' && !rated}}">评价本次服务：<text wx:for="{{[1,2,3,4,5]}}" wx:key="*this" data-n="{{item}}" bindtap="rate">{{item <= rating ? '★' : '☆'}}</text></view>
+  <view class="rate" wx:if="{{status !== 'CLOSED'}}">会话结束后可对本次服务评价</view>
+</view>

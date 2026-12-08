@@ -1,0 +1,11 @@
+.ui-btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:40px; padding:0 18px; border-radius:999px; border:1px solid transparent; font-size:14px; cursor:pointer; }
+.ui-btn--primary { background:var(--accent); color:#fff; }
+.ui-btn--primary:hover { background:var(--accent-dark); }
+.ui-btn--ghost { background:var(--surface); color:var(--ink); border-color:var(--line); }
+.ui-btn--ghost:hover { border-color:var(--accent); color:var(--accent-dark); }
+.ui-btn--danger { background:#B25C4A; color:#fff; }
+.ui-pill { display:inline-flex; align-items:center; padding:2px 10px; border-radius:999px; font-size:12px; background:var(--surface-2); color:var(--muted); }
+.ui-pill--success { background:#E7F1E8; color:#3F7A4D; }
+.ui-pill--warning { background:#F6EEDC; color:#9A6B20; }
+.ui-pill--danger { background:#F6E3DF; color:#B25C4A; }
+.ui-icon { width:20px; height:20px; display:inline-block; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }

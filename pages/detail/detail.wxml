@@ -1,0 +1,57 @@
+<view class="page">
+  <view wx:if="{{status !== 'ready'}}" class="state {{status}}">{{statusText}}<text class="retry" wx:if="{{status === 'error'}}" bindtap="retry">重试</text></view>
+  <block wx:if="{{status === 'ready'}}">
+  <image class="hero" src="{{product.gallery[galleryIdx] || product.img}}" mode="aspectFit" />
+  <scroll-view class="thumbs" scroll-x><image wx:for="{{product.gallery}}" wx:key="*this" src="{{item}}" class="{{index === galleryIdx ? 'on' : ''}}" data-idx="{{index}}" bindtap="setGallery" /></scroll-view>
+  <view class="info">
+    <view class="title">{{product.code}}{{product.name}}</view>
+    <view class="code">编号 {{product.code}} · {{product.material}}</view>
+    <view class="price">¥ {{product.price}}</view>
+    <view class="meta-line">{{product.tag}} · 评分 {{product.rating}} · 已售 {{product.sales}} · 库存 {{product.stock}}</view>
+    <view class="colors"><text class="clabel">颜色</text><text class="color {{item === (selectedColor || product.color) ? 'on' : ''}}" wx:for="{{colors}}" wx:key="*this" data-name="{{item}}" bindtap="chooseColor">{{item}}</text></view>
+    <view class="spec"><text>材质</text><text>{{product.material}}</text></view>
+    <view class="spec"><text>尺寸</text><text>{{product.size}}</text></view>
+    <view class="spec"><text>工艺</text><text>实木榫卯 / 手工打磨</text></view>
+    <view class="spec"><text>发货</text><text>15-20 个工作日</text></view>
+  </view>
+  <view class="tabs">
+    <view class="{{tab === 'detail' ? 'on' : ''}}" data-tab="detail" bindtap="setTab">商品详情</view>
+    <view class="{{tab === 'spec' ? 'on' : ''}}" data-tab="spec" bindtap="setTab">规格参数</view>
+    <view class="{{tab === 'review' ? 'on' : ''}}" data-tab="review" bindtap="setTab">用户评价</view>
+    <view class="{{tab === 'related' ? 'on' : ''}}" data-tab="related" bindtap="setTab">同款推荐</view>
+  </view>
+  <view class="desc" wx:if="{{tab === 'detail'}}">
+    {{product.desc}}
+    <view class="link-card" wx:if="{{caseInfo}}" bindtap="goCase"><view class="lc-t">同款案例 · {{caseInfo.title}}</view><view class="lc-d">{{caseInfo.desc}}</view><view class="lc-more">查看案例 ›</view></view>
+    <view class="link-card" wx:if="{{postInfo}}" bindtap="goPost"><view class="lc-t">社区讨论 · {{postInfo.title}}</view><view class="lc-d">{{postInfo.body}}</view><view class="lc-more">去看看 ›</view></view>
+  </view>
+  <view class="desc" wx:if="{{tab === 'review'}}">
+    <view class="review-head"><text>{{product.rating}} 分 · {{reviews.length}} 条评价</text><text bindtap="writeReview">写评价</text></view>
+    <view class="review" wx:for="{{reviews}}" wx:key="date"><view class="rh"><text>{{item.author}}</text><text>{{item.rating}} 分 · {{item.date}}</text></view><view class="rt">{{item.title}}</view><view class="rb">{{item.body}}</view></view>
+  </view>
+  <view class="desc" wx:if="{{tab === 'spec'}}">
+    <view class="spec"><text>涂装</text><text>木蜡油 / 哑光清漆可选</text></view>
+    <view class="spec"><text>安装</text><text>同城免费上门安装</text></view>
+    <view class="spec"><text>质保</text><text>实木框架 5 年质保</text></view>
+  </view>
+  <scroll-view class="related" scroll-x wx:if="{{tab === 'related'}}">
+    <view class="rc" wx:for="{{related}}" wx:key="code" data-code="{{item.code}}" bindtap="goDetail">
+      <image src="{{item.img}}" mode="aspectFit" /><view>{{item.code}}{{item.name}}</view><view class="rp">¥{{item.price}}</view>
+    </view>
+  </scroll-view>
+  <view class="mask" wx:if="{{showReview}}" bindtap="closeReview">
+    <view class="modal" catchtap="noop">
+      <view class="mt">写评价</view>
+      <input placeholder="一句话评价" bindinput="onRvTitle" />
+      <textarea placeholder="说说你的使用感受" bindinput="onRvBody" />
+      <view class="ma"><view bindtap="closeReview">取消</view><view class="primary" bindtap="saveReview">发布</view></view>
+    </view>
+  </view>
+  <view class="actions">
+    <view class="mini" bindtap="toggleFav">{{faved ? '已收藏' : '收藏'}}</view>
+    <view class="mini" bindtap="goCart">购物车</view>
+    <view class="btn cart" bindtap="addCart">加入购物车</view>
+    <view class="btn buy" bindtap="inquire">立即询价</view>
+  </view>
+  </block>
+</view>

@@ -1,0 +1,18 @@
+.page { min-height: 100vh; padding-bottom: 140rpx; background: #f7f7f7; }
+.title { text-align: center; font-size: 32rpx; font-weight: 600; padding: 30rpx; background: #fff; position: relative; }
+.title .clear { position: absolute; right: 30rpx; font-size: 24rpx; font-weight: 400; color: #8D887C; }
+.list { padding: 20rpx; }
+.item { display: flex; gap: 20rpx; background: #fff; border-radius: 16rpx; padding: 20rpx; margin-bottom: 18rpx; }
+.item image { width: 160rpx; height: 160rpx; background: #fafafa; border-radius: 10rpx; }
+.info { flex: 1; }
+.n { font-size: 28rpx; }
+.p { color: #b8a170; font-size: 28rpx; margin: 8rpx 0 16rpx; }
+.qty { display: inline-flex; align-items: center; border: 1rpx solid #eee; border-radius: 8rpx; font-size: 26rpx; }
+.qty text { min-width: 54rpx; text-align: center; padding: 8rpx 0; }
+.qty text:first-child, .qty text:last-child { color: #8c7a52; }
+.empty { text-align: center; color: #999; font-size: 28rpx; padding: 160rpx 0; }
+.foot { position: fixed; bottom: 0; left: 0; right: 0; height: 120rpx; background: #fff; border-top: 1rpx solid #eee; display: flex; align-items: center; padding: 0 24rpx; }
+.total { flex: 1; font-size: 26rpx; }
+.total text { color: #b8a170; font-size: 36rpx; font-weight: 600; }
+.submit { background: #A6844F; color: #fff; padding: 22rpx 36rpx; border-radius: 48rpx; font-size: 28rpx; }
+.ask { font-size: 24rpx; color: #8D887C; margin-right: 20rpx; }

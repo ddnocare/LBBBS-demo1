@@ -1,0 +1,20 @@
+.page { min-height: 100vh; background: #F5F2EC; padding-bottom: 160rpx; }
+.nav { height: 84rpx; background: #fff; border-bottom: 1rpx solid #E8E2D6; display: flex; align-items: center; justify-content: center; font-size: 32rpx; font-weight: 600; position: relative; }
+.back { position: absolute; left: 24rpx; font-size: 44rpx; }
+.card { background: #fff; border: 1rpx solid #E8E2D6; border-radius: 14rpx; margin: 20rpx; padding: 24rpx; position: relative; }
+.t { font-size: 28rpx; font-weight: 600; margin-bottom: 12rpx; }
+.d { font-size: 26rpx; color: #6F6A5F; }
+.arrow { position: absolute; right: 24rpx; top: 24rpx; color: #8D887C; }
+.oi { display: flex; align-items: center; gap: 16rpx; font-size: 26rpx; padding: 12rpx 0; }
+.oi image { width: 100rpx; height: 100rpx; background: #FBFAF7; border-radius: 8rpx; }
+.m { color: #8D887C; font-size: 24rpx; margin-top: 6rpx; }
+.pay { font-size: 26rpx; padding: 12rpx 0; }
+.pay text { color: #A6844F; margin-right: 12rpx; }
+.pay.on { color: var(--gold); }
+.pay.disabled { color: #B4AFA4; }
+.remark { width: 100%; border: 1rpx solid var(--line); border-radius: 10rpx; padding: 16rpx; font-size: 26rpx; background: #FCFBF8; box-sizing: border-box; }
+.scroll { height: calc(100vh - 88rpx - 120rpx); }
+.foot { position: fixed; bottom: 0; left: 0; right: 0; height: 120rpx; background: #fff; border-top: 1rpx solid #E8E2D6; display: flex; align-items: center; padding: 0 24rpx; font-size: 24rpx; }
+.foot > view:first-child { flex: 1; }
+.foot text { display: block; color: #A6844F; font-size: 32rpx; font-weight: 600; margin-top: 4rpx; }
+.btn { background: #A6844F; color: #fff; padding: 20rpx 36rpx; border-radius: 44rpx; font-size: 28rpx; }

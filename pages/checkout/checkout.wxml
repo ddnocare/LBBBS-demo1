@@ -1,0 +1,16 @@
+<view class="page">
+  <view class="nav"><view class="back" bindtap="back">‹</view>确认订单</view>
+  <scroll-view class="scroll" scroll-y>
+    <view class="card" bindtap="goAddress"><view class="t">{{address ? address.name + ' ' + address.phone : '请选择收货地址'}}</view><view class="d">{{address ? address.detail : '点击添加地址'}}</view><view class="arrow">›</view></view>
+    <view class="card"><view class="t">商品清单</view><view class="oi" wx:for="{{items}}" wx:key="code"><image src="{{item.product.img}}" mode="aspectFit" /><view>{{item.product.code}}{{item.product.name}}<view class="m">¥{{item.product.price}} × {{item.qty}}</view></view></view></view>
+    <view class="card">
+      <view class="t">优惠券</view>
+      <view class="pay {{!usedCoupon ? 'on' : ''}}" data-id="" bindtap="chooseCoupon">{{usedCoupon ? '○' : '◉'}} 不使用优惠券</view>
+      <view class="pay {{subtotal < item.threshold ? 'disabled' : ''}}" wx:for="{{coupons}}" wx:key="id" data-id="{{item.id}}" bindtap="chooseCoupon">{{usedCoupon === item.id ? '◉' : '○'}} {{item.name}}{{subtotal < item.threshold ? '（未满足）' : ''}}</view>
+    </view>
+    <view class="card"><view class="t">积分抵扣</view><view class="pay {{usePoints ? 'on' : ''}}" bindtap="togglePoints">{{usePoints ? '◉' : '○'}} 使用积分（{{points}} 积分，100 积分抵 ¥10）</view></view>
+    <view class="card"><view class="t">支付方式</view><view class="pay" wx:for="{{pays}}" wx:key="key" data-key="{{item.key}}" bindtap="choosePay"><text>{{pay === item.key ? '◉' : '○'}}</text> {{item.name}}</view></view>
+    <view class="card"><view class="t">订单备注</view><input class="remark" value="{{remark}}" bindinput="onRemark" placeholder="选填，如送货时间" /></view>
+  </scroll-view>
+  <view class="foot"><view>商品 ¥{{subtotal}} · 优惠 -¥{{discount}}<text>实付款 ¥{{total}}</text></view><view class="btn" bindtap="submit">提交订单</view></view>
+</view>

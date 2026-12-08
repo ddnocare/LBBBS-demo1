@@ -1,0 +1,11 @@
+<view class="page">
+  <view class="nav"><view class="back" bindtap="back">‹</view><view class="nav-title">售后进度</view></view>
+  <view class="list">
+    <view class="item" wx:for="{{list}}" wx:key="id">
+      <view class="head"><b>{{item.order_no}}</b><span class="pill">{{item.label}}</span></view>
+      <view class="reason">{{item.reason || '客户申请售后'}}</view>
+      <view class="reply" wx:if="{{item.reply}}">商家回复：{{item.reply}}</view>
+    </view>
+    <view class="empty" wx:if="{{!list.length}}">暂无售后单</view>
+  </view>
+</view>

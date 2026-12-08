@@ -1,0 +1,20 @@
+<view class="page">
+  <view class="title">购物车<text class="clear" wx:if="{{items.length}}" bindtap="clear">清空</text></view>
+  <view class="list" wx:if="{{items.length}}">
+    <view class="item" wx:for="{{items}}" wx:key="code">
+      <image src="{{item.product.img}}" mode="aspectFit" />
+      <view class="info">
+        <view class="n">{{item.product.code}}{{item.product.name}}</view>
+        <view class="p">¥ {{item.product.price}}</view>
+        <view class="qty"><text data-code="{{item.code}}" data-d="-1" bindtap="changeQty">−</text><text>{{item.qty}}</text><text data-code="{{item.code}}" data-d="1" bindtap="changeQty">＋</text></view>
+      </view>
+    </view>
+  </view>
+  <view wx:if="{{status === 'empty'}}" class="state empty">购物车还是空的</view>
+  <view wx:if="{{status === 'loading' || status === 'error'}}" class="state {{status}}">{{statusText}}<text class="retry" wx:if="{{status === 'error'}}" bindtap="retry">重试</text></view>
+  <view class="foot" wx:if="{{items.length}}">
+    <view class="total">合计 <text>¥ {{total}}</text></view>
+    <view class="ask" bindtap="submit">询价</view>
+    <view class="submit" bindtap="goCheckout">去结算</view>
+  </view>
+</view>

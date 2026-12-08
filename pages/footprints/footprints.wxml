@@ -1,0 +1,17 @@
+<view class="page">
+  <view class="nav"><view class="back" bindtap="back">‹</view>我的足迹</view>
+  <scroll-view class="scroll" scroll-y>
+    <view class="item" wx:for="{{items}}" wx:key="code">
+      <image src="{{item.img}}" mode="aspectFit" data-code="{{item.code}}" bindtap="goDetail" />
+      <view class="info" data-code="{{item.code}}" bindtap="goDetail">
+        <view class="nm">{{item.code}}{{item.name}}</view>
+        <view class="meta">{{item.material}} · {{item.size}}</view>
+        <view class="price">¥{{item.price}}</view>
+      </view>
+      <view class="del" data-code="{{item.code}}" bindtap="remove">移除</view>
+    </view>
+    <view class="clear" wx:if="{{items.length}}" bindtap="clear">清空足迹</view>
+    <view class="state empty" wx:if="{{status === 'empty'}}">还没有浏览记录<view class="link" bindtap="goCategory">去逛逛 ›</view></view>
+    <view class="state {{status}}" wx:if="{{status === 'loading' || status === 'error'}}">{{statusText}}<text class="retry" wx:if="{{status === 'error'}}" bindtap="retry">重试</text></view>
+  </scroll-view>
+</view>

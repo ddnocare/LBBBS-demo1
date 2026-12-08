@@ -1,0 +1,16 @@
+{
+  "description": "质物家具小程序复刻",
+  "appid": "touristappid",
+  "projectname": "zhiwu-furniture",
+  "miniprogramRoot": "./",
+  "compileType": "miniprogram",
+  "setting": {
+    "urlCheck": false,
+    "es6": true,
+    "enhance": true,
+    "postcss": true,
+    "minified": true,
+    "newFeature": true
+  },
+  "libVersion": "3.5.0"
+}

@@ -1,0 +1,50 @@
+{
+  "pages": [
+    "pages/index/index",
+    "pages/category/category",
+    "pages/cases/cases",
+    "pages/community/community",
+    "pages/mine/mine",
+    "pages/material/material",
+    "pages/detail/detail",
+    "pages/cart/cart",
+    "pages/list/list",
+    "pages/login/login",
+    "pages/address/address",
+    "pages/checkout/checkout",
+    "pages/orders/orders",
+    "pages/messages/messages",
+    "pages/search/search",
+    "pages/footprints/footprints",
+    "pages/service/service",
+    "pages/merchant/home",
+    "pages/merchant/orders",
+    "pages/merchant/service",
+    "pages/merchant/product",
+    "pages/merchant/aftersales/aftersales",
+    "pages/aftersales/aftersales",
+    "pages/notice/notice"
+  ],
+  "window": {
+    "backgroundColor": "#F7F7F7",
+    "backgroundTextStyle": "dark",
+    "navigationBarBackgroundColor": "#FFFFFF",
+    "navigationBarTitleText": "萝卜BBS",
+    "navigationBarTextStyle": "black"
+  },
+  "tabBar": {
+    "color": "#999999",
+    "selectedColor": "#8C7A52",
+    "backgroundColor": "#FFFFFF",
+    "borderStyle": "white",
+    "list": [
+      { "pagePath": "pages/index/index", "text": "首页" },
+      { "pagePath": "pages/category/category", "text": "分类" },
+      { "pagePath": "pages/cases/cases", "text": "案例" },
+      { "pagePath": "pages/community/community", "text": "社区" },
+      { "pagePath": "pages/mine/mine", "text": "我的" }
+    ]
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json"
+}

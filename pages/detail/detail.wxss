@@ -1,0 +1,53 @@
+.page { min-height: 100vh; padding-bottom: 140rpx; background: #fff; }
+.hero { width: 100%; height: 600rpx; background: #fafafa; padding: 30rpx; box-sizing: border-box; }
+.info { padding: 30rpx; }
+.title { font-size: 38rpx; font-weight: 600; }
+.code { font-size: 22rpx; color: #999; margin-top: 8rpx; }
+.price { font-size: 46rpx; color: #A6844F; font-weight: 600; margin: 20rpx 0 8rpx; }
+.meta-line { font-size: 22rpx; color: #8D887C; margin-bottom: 18rpx; }
+.colors { display: flex; align-items: center; flex-wrap: wrap; gap: 14rpx; padding: 14rpx 0 20rpx; border-top: 1rpx solid #f4f4f4; }
+.colors .clabel { font-size: 26rpx; color: #8D887C; margin-right: 10rpx; }
+.colors .color { font-size: 24rpx; padding: 10rpx 20rpx; border-radius: 26rpx; background: #F5F2EC; color: var(--ink); }
+.colors .color.on { background: var(--gold); color: #fff; }
+.spec { display: flex; font-size: 26rpx; padding: 16rpx 0; border-top: 1rpx solid #f4f4f4; }
+.spec text:first-child { color: #999; width: 140rpx; }
+.desc { font-size: 26rpx; color: #666; line-height: 1.9; padding: 0 30rpx 40rpx; }
+.tabs { display: flex; background: #fff; border-top: 1rpx solid #E8E2D6; border-bottom: 1rpx solid #E8E2D6; }
+.tabs view { flex: 1; text-align: center; padding: 24rpx 0; font-size: 26rpx; color: #8D887C; }
+.tabs .on { color: #A6844F; font-weight: 600; border-bottom: 4rpx solid #A6844F; }
+.spec { display: flex; font-size: 26rpx; padding: 10rpx 0; }
+.spec text:first-child { color: #8D887C; width: 130rpx; }
+.related { white-space: nowrap; padding: 20rpx 24rpx 40rpx; }
+.rc { display: inline-block; width: 240rpx; margin-right: 16rpx; background: #fff; border: 1rpx solid #E8E2D6; border-radius: 14rpx; overflow: hidden; }
+.rc image { width: 100%; height: 180rpx; background: #FBFAF7; }
+.rc view { font-size: 24rpx; padding: 4rpx 12rpx; }
+.rc .rp { color: #A6844F; padding-bottom: 12rpx; }
+.thumbs { display: flex; white-space: nowrap; padding: 16rpx 24rpx; background: #FBFAF7; }
+.thumbs image { width: 110rpx; height: 110rpx; border-radius: 10rpx; margin-right: 14rpx; border: 4rpx solid transparent; background: #fff; }
+.thumbs image.on { border-color: #A6844F; }
+.link-card { background: #EFEAE0; border: 1rpx solid #E8E2D6; border-radius: 14rpx; padding: 22rpx; margin-top: 22rpx; }
+.lc-t { font-size: 27rpx; font-weight: 600; }
+.lc-d { font-size: 24rpx; color: #6F6A5F; line-height: 1.7; margin-top: 10rpx; }
+.lc-more { font-size: 24rpx; color: #A6844F; margin-top: 14rpx; }
+.review-head { display: flex; justify-content: space-between; font-size: 24rpx; color: #8D887C; margin-bottom: 20rpx; }
+.review-head text:last-child { color: #A6844F; }
+.review { background: #fff; border: 1rpx solid #E8E2D6; border-radius: 12rpx; padding: 20rpx; margin-bottom: 14rpx; }
+.rh { display: flex; justify-content: space-between; font-size: 22rpx; color: #8D887C; }
+.rt { font-size: 26rpx; font-weight: 600; margin: 12rpx 0 6rpx; }
+.rb { font-size: 24rpx; color: #6F6A5F; line-height: 1.7; }
+.mask { position: fixed; inset: 0; background: rgba(43,42,38,.48); display: flex; align-items: center; justify-content: center; z-index: 99; }
+.modal { width: 620rpx; background: #fff; border-radius: 16rpx; padding: 30rpx; }
+.mt { font-size: 30rpx; font-weight: 600; text-align: center; margin-bottom: 24rpx; }
+.modal input, .modal textarea { width: 100%; border: 1rpx solid #E8E2D6; border-radius: 10rpx; padding: 16rpx; font-size: 26rpx; margin-bottom: 16rpx; }
+.modal textarea { height: 180rpx; }
+.ma { display: flex; gap: 20rpx; }
+.ma view { flex: 1; text-align: center; padding: 20rpx; background: #EFEAE0; border-radius: 40rpx; font-size: 26rpx; }
+.ma .primary { background: #A6844F; color: #fff; }
+.actions { position: fixed; bottom: 0; left: 0; right: 0; height: 130rpx; background: #fff; border-top: 1rpx solid #eee; display: flex; align-items: center; padding: 0 24rpx; gap: 18rpx; }
+.mini { width: 90rpx; text-align: center; font-size: 22rpx; color: #777; }
+.btn { flex: 1; text-align: center; padding: 24rpx 0; border-radius: 48rpx; font-size: 28rpx; }
+.cart { background: #eee; color: #333; }
+.buy { background: #b8a170; color: #fff; }
+.detail-section-title { font-size:30rpx; font-weight:600; margin:36rpx 0 16rpx; }
+.detail-material-card { background:#fff; border:1rpx solid var(--line); border-radius:24rpx; padding:24rpx; margin-bottom:20rpx; }
+.detail-size-note { color:#8D887C; font-size:24rpx; line-height:1.8; }

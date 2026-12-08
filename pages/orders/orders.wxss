@@ -1,0 +1,13 @@
+.page { min-height: 100vh; background: #F5F2EC; }
+.nav { height: 84rpx; background: #fff; border-bottom: 1rpx solid #E8E2D6; display: flex; align-items: center; justify-content: center; font-size: 32rpx; font-weight: 600; position: relative; }
+.back { position: absolute; left: 24rpx; font-size: 44rpx; }
+.list { padding: 20rpx; }
+.card { background: #fff; border: 1rpx solid #E8E2D6; border-radius: 14rpx; padding: 24rpx; margin-bottom: 18rpx; }
+.h { display: flex; justify-content: space-between; font-size: 22rpx; color: #8D887C; border-bottom: 1rpx solid #E8E2D6; padding-bottom: 14rpx; }
+.h em { font-style: normal; color: #A6844F; }
+.oi { display: flex; align-items: center; gap: 14rpx; font-size: 25rpx; padding: 12rpx 0; }
+.oi image { width: 90rpx; height: 90rpx; background: #FBFAF7; border-radius: 8rpx; }
+.f { text-align: right; color: #A6844F; font-size: 26rpx; border-top: 1rpx solid #E8E2D6; padding-top: 14rpx; }
+.ops { display: flex; justify-content: flex-end; gap: 24rpx; margin-top: 16rpx; font-size: 24rpx; color: #8D887C; }
+.empty { text-align: center; color: #8D887C; padding: 140rpx 0; font-size: 26rpx; line-height: 2; }
+.empty text { display: block; color: #A6844F; }

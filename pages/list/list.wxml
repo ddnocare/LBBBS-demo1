@@ -1,0 +1,11 @@
+<view class="page">
+  <view class="nav"><view class="back" bindtap="back">‹</view><view class="nav-title">{{title}}</view></view>
+  <view class="body" wx:if="{{items.length}}">
+    <view class="row" wx:for="{{items}}" wx:key="id" data-code="{{item.code}}" bindtap="openDetail">
+      <view class="info"><view class="t">{{item.title}}</view><view class="d">{{item.desc}}</view></view>
+      <view class="del" data-index="{{index}}" catchtap="remove">删除</view>
+    </view>
+  </view>
+  <view class="state empty" wx:if="{{status === 'empty'}}">暂无内容<br/><text class="link" bindtap="back">去逛逛 ›</text></view>
+  <view class="state {{status}}" wx:if="{{status === 'loading' || status === 'error'}}">{{statusText}}<text class="retry" wx:if="{{status === 'error'}}" bindtap="retry">重试</text></view>
+</view>

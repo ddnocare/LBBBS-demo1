@@ -1,0 +1,13 @@
+.nav { height: 88rpx; background: #fff; display: flex; align-items: center; justify-content: center; font-size: 32rpx; font-weight: 600; position: relative; border-bottom: 1rpx solid var(--line); }
+.back { position: absolute; left: 24rpx; font-size: 44rpx; }
+.filters { display: flex; gap: 18rpx; padding: 20rpx 24rpx; font-size: 24rpx; color: var(--muted); }
+.filters text.on { color: var(--gold); font-weight: 600; }
+.list { height: calc(100vh - 150rpx); padding: 0 24rpx; }
+.order { background: #fff; border: 1rpx solid var(--line); border-radius: 16rpx; padding: 24rpx; margin-bottom: 16rpx; }
+.oh { display: flex; justify-content: space-between; font-size: 26rpx; font-weight: 600; }
+.oh em { font-style: normal; color: var(--gold); font-size: 24rpx; }
+.items { font-size: 24rpx; color: var(--muted); margin: 14rpx 0 8rpx; }
+.addr { font-size: 22rpx; color: var(--muted); }
+.ops { display: flex; gap: 20rpx; margin-top: 18rpx; justify-content: flex-end; }
+.ops text { font-size: 24rpx; color: var(--gold); border: 1rpx solid var(--gold); border-radius: 30rpx; padding: 10rpx 24rpx; }
+.empty { text-align: center; color: var(--muted); font-size: 26rpx; padding: 100rpx 0; }

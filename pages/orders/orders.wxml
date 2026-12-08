@@ -1,0 +1,18 @@
+<view class="page">
+  <view class="nav"><view class="back" bindtap="back">‹</view>我的订单</view>
+  <view class="list">
+    <view class="card" wx:for="{{orders}}" wx:key="no">
+      <view class="h"><text>{{item.no}}</text><em>{{item.status}}</em></view>
+      <view class="oi" wx:for="{{item.items}}" wx:for-item="it" wx:key="code"><image src="{{it.img || (it.product && it.product.img) || ''}}" mode="aspectFit" /><text>{{it.code || (it.product && it.product.code)}}{{it.name || (it.product && it.product.name)}} ×{{it.qty}}</text></view>
+      <view class="f">合计 ¥{{item.total}} · 优惠 -¥{{item.discount || 0}}</view>
+      <view class="ops">
+        <text wx:if="{{item.status === '待支付'}}" data-no="{{item.no}}" bindtap="payOrder">去支付</text>
+        <text wx:if="{{item.status === '待收货'}}" data-i="{{index}}" bindtap="nextStatus">确认收货</text>
+        <text data-i="{{index}}" bindtap="reorder">再次购买</text>
+        <text wx:if="{{item.status !== '售后中' && !isMerchant}}" data-i="{{index}}" bindtap="afterSale">申请售后</text>
+      </view>
+    </view>
+    <view class="state empty" wx:if="{{status === 'empty'}}">还没有订单<text class="link" bindtap="back">去逛逛 ›</text></view>
+    <view class="state {{status}}" wx:if="{{status === 'loading' || status === 'error'}}">{{statusText}}<text class="retry" wx:if="{{status === 'error'}}" bindtap="retry">重试</text></view>
+  </view>
+</view>

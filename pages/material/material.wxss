@@ -1,0 +1,14 @@
+.page { height: 100vh; display: flex; flex-direction: column; background: #f7f7f7; }
+.scroll { flex: 1; }
+.notice { text-align: center; font-size: 24rpx; color: #666; background: #fff; padding: 16rpx; }
+.cover { width: 100%; display: block; }
+.chips { white-space: nowrap; padding: 24rpx 20rpx 10rpx; }
+.chip { display: inline-block; padding: 14rpx 26rpx; margin-right: 18rpx; border-radius: 30rpx; background: #fff; color: #666; font-size: 26rpx; }
+.chip.on { background: #b8a170; color: #fff; }
+.guide { padding: 26rpx 20rpx 60rpx; }
+.guide-en { text-align: center; font-size: 20rpx; letter-spacing: 3rpx; color: #b8a170; }
+.guide-title { text-align: center; font-size: 34rpx; font-weight: 600; margin: 18rpx 0 30rpx; }
+.qa { background: #fff; border-radius: 14rpx; padding: 24rpx; margin-bottom: 18rpx; }
+.q { font-size: 26rpx; font-weight: 600; color: #6d5f3f; display: flex; justify-content: space-between; }
+.q text { color: #b8a170; }
+.a { font-size: 24rpx; color: #666; line-height: 1.8; margin-top: 16rpx; }

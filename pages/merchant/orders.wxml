@@ -1,0 +1,22 @@
+<view class="page">
+  <view class="nav"><view class="back" bindtap="back">‹</view>订单处理</view>
+  <view class="filters">
+    <text class="{{status === '' ? 'on' : ''}}" data-s="" bindtap="filter">全部</text>
+    <text class="{{status === '待发货' ? 'on' : ''}}" data-s="待发货" bindtap="filter">待发货</text>
+    <text class="{{status === '待收货' ? 'on' : ''}}" data-s="待收货" bindtap="filter">待收货</text>
+    <text class="{{status === '售后中' ? 'on' : ''}}" data-s="售后中" bindtap="filter">售后</text>
+  </view>
+  <scroll-view scroll-y class="list">
+    <view class="order" wx:for="{{orders}}" wx:key="no">
+      <view class="oh"><text>{{item.no}}</text><em>{{item.status}}</em></view>
+      <view class="items">{{item.items.length}} 件商品 · 实付 ¥{{item.total}}</view>
+      <view class="addr">{{item.address.name}} · {{item.address.detail}}</view>
+      <view class="ops">
+        <text wx:if="{{item.status === '待发货'}}" data-no="{{item.no}}" bindtap="ship">确认发货</text>
+        <text wx:if="{{item.status === '待收货'}}" data-no="{{item.no}}" bindtap="done">确认完成</text>
+        <text wx:if="{{item.status === '售后中'}}" data-no="{{item.no}}" bindtap="afterSale">处理售后</text>
+      </view>
+    </view>
+    <view class="empty" wx:if="{{!orders.length}}">暂无订单</view>
+  </scroll-view>
+</view>

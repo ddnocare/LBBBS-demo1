@@ -1,0 +1,16 @@
+<view class="page">
+  <view class="nav"><view class="back" bindtap="back">‹</view>售后处理</view>
+  <scroll-view scroll-y class="list">
+    <view class="card" wx:for="{{list}}" wx:key="id">
+      <view class="head"><text>{{item.order_no}}</text><em>{{item.label}}</em></view>
+      <view class="reason">{{item.reason || '客户申请售后'}}</view>
+      <picker mode="selector" range="{{statuses}}" value="{{item.statusIndex}}" data-index="{{index}}" bindchange="onStatus">
+        <view class="picker">状态：{{item.label}}</view>
+      </picker>
+      <input placeholder="回复客户" value="{{item.reply}}" data-index="{{index}}" bindinput="onReply" />
+      <view class="btn" data-index="{{index}}" bindtap="save">保存处理</view>
+    </view>
+    <view class="state empty" wx:if="{{status === 'empty'}}">暂无售后工单</view>
+    <view class="state {{status}}" wx:if="{{status === 'loading' || status === 'error'}}">{{statusText}}<text class="retry" wx:if="{{status === 'error'}}" bindtap="retry">重试</text></view>
+  </scroll-view>
+</view>

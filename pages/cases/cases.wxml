@@ -1,0 +1,29 @@
+<view class="page">
+  <view class="nav"><view class="nav-title">萝卜BBS</view><view class="nav-caps"><view class="more">···</view><view class="round">◎</view></view></view>
+  <view class="section-title">案例展示</view><view class="bar"></view>
+  <view class="body">
+    <scroll-view class="side" scroll-y>
+      <view class="side-item {{item === active ? 'active' : ''}}" wx:for="{{categories}}" wx:key="*this" data-name="{{item}}" bindtap="switchCategory">{{item}}</view>
+    </scroll-view>
+    <scroll-view class="list" scroll-y>
+      <view class="grid">
+        <view class="card" wx:for="{{cases}}" wx:key="id" data-id="{{item.id}}" data-idx="{{item.idx}}" bindtap="openCase">
+          <image src="{{item.img}}" mode="aspectFill" />
+          <view class="card-title">{{item.title}}</view><view class="card-place">{{item.place}}</view>
+          <view class="case-product">同款 {{item.product}}</view>
+        </view>
+      </view>
+      <view class="state empty" wx:if="{{status === 'empty'}}">暂无案例</view>
+      <view class="state {{status}}" wx:if="{{status === 'loading' || status === 'error'}}">{{statusText}}<text class="retry" wx:if="{{status === 'error'}}" bindtap="retry">重试</text></view>
+    </scroll-view>
+  </view>
+  <view class="mask" wx:if="{{detail}}" bindtap="closeCase">
+    <view class="modal" catchtap="noop">
+      <view class="mt">{{detail.title}}</view>
+      <image src="{{detail.img}}" mode="aspectFill" />
+      <view class="md">{{detail.desc}}</view>
+      <view class="mat">用材：{{detail.material}}</view>
+      <view class="mb"><view bindtap="closeCase">关闭</view><view bindtap="caseMaterial">看材质</view><view bindtap="caseProduct">看同款</view></view>
+    </view>
+  </view>
+</view>

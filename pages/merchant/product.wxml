@@ -1,0 +1,52 @@
+<view class="page">
+  <view class="nav"><view class="back" bindtap="back">‹</view>商品与分类维护</view>
+  <view class="filters">
+    <text class="{{filter === 'ALL' ? 'on' : ''}}" data-filter="ALL" bindtap="filter">全部</text>
+    <text class="{{filter === 'ON' ? 'on' : ''}}" data-filter="ON" bindtap="filter">在售</text>
+    <text class="{{filter === 'OFF' ? 'on' : ''}}" data-filter="OFF" bindtap="filter">下架</text>
+    <text bindtap="newProduct">＋ 新增</text>
+  </view>
+  <scroll-view scroll-y class="list">
+    <view class="p" wx:for="{{products}}" wx:key="code">
+      <view>
+        <view class="nm">{{item.code}} {{item.name}}</view>
+        <view class="meta">¥{{item.price}} · 库存 {{item.stock}} · {{item.categoryName}} · {{item.active ? '在售' : '下架'}}</view>
+      </view>
+      <view class="ops">
+        <text data-code="{{item.code}}" bindtap="editProduct">编辑</text>
+        <text class="{{item.active ? 'danger' : ''}}" data-code="{{item.code}}" bindtap="toggleProduct">{{item.active ? '下架' : '上架'}}</text>
+      </view>
+    </view>
+    <view class="state empty" wx:if="{{status === 'empty'}}">暂无商品</view>
+    <view class="state {{status}}" wx:if="{{status === 'loading' || status === 'error'}}">{{statusText}}<text class="retry" wx:if="{{status === 'error'}}" bindtap="retry">重试</text></view>
+
+    <view class="form">
+      <view class="form-title">{{editing ? '编辑商品' : '新增商品'}}</view>
+      <input placeholder="商品编号" data-field="code" value="{{form.code}}" bindinput="onField" />
+      <input placeholder="商品名称" data-field="name" value="{{form.name}}" bindinput="onField" />
+      <picker mode="selector" range="{{categoryNames}}" value="{{form.categoryIndex}}" bindchange="onCategory">
+        <view class="picker">分类：{{categoryNames[form.categoryIndex] || '请选择'}}</view>
+      </picker>
+      <input placeholder="价格" type="number" data-field="price" value="{{form.price}}" bindinput="onField" />
+      <input placeholder="库存" type="number" data-field="stock" value="{{form.stock}}" bindinput="onField" />
+      <input placeholder="材质" data-field="material" value="{{form.material}}" bindinput="onField" />
+      <input placeholder="尺寸" data-field="size" value="{{form.size}}" bindinput="onField" />
+      <input placeholder="图片路径" data-field="img" value="{{form.img}}" bindinput="onField" />
+      <input placeholder="颜色" data-field="color" value="{{form.color}}" bindinput="onField" />
+      <textarea placeholder="商品描述" data-field="desc" value="{{form.desc}}" bindinput="onField" />
+      <view class="btn" bindtap="saveProduct">保存商品</view>
+    </view>
+
+    <view class="form">
+      <view class="form-title">分类维护</view>
+      <view class="cat" wx:for="{{categories}}" wx:key="code">
+        <text>{{item.name}}（{{item.code}}）· {{item.status === 'ACTIVE' ? '启用' : '停用'}}</text>
+        <text data-code="{{item.code}}" bindtap="toggleCategory">{{item.status === 'ACTIVE' ? '停用' : '启用'}}</text>
+      </view>
+      <input placeholder="分类编号" data-field="code" value="{{categoryForm.code}}" bindinput="onCategoryField" />
+      <input placeholder="分类名称" data-field="name" value="{{categoryForm.name}}" bindinput="onCategoryField" />
+      <input placeholder="排序值" type="number" data-field="sort" value="{{categoryForm.sort}}" bindinput="onCategoryField" />
+      <view class="btn" bindtap="saveCategory">保存分类</view>
+    </view>
+  </scroll-view>
+</view>

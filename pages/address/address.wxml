@@ -1,0 +1,21 @@
+<view class="page">
+  <view class="nav"><view class="back" bindtap="back">‹</view>收货地址</view>
+  <view class="list">
+    <view class="card" wx:for="{{list}}" wx:key="id">
+      <view class="n">{{item.name}} <text>{{item.phone}}</text><em wx:if="{{item.def}}">默认</em></view>
+      <view class="d">{{item.detail}}</view>
+      <view class="ops"><text data-i="{{index}}" bindtap="setDefault">{{item.def ? '已默认' : '设为默认'}}</text><text data-i="{{index}}" bindtap="edit">编辑</text><text class="del" data-i="{{index}}" bindtap="del">删除</text></view>
+    </view>
+    <view class="empty" wx:if="{{!list.length}}">暂无地址</view>
+  </view>
+  <view class="add" bindtap="add">新增收货地址</view>
+  <view class="mask" wx:if="{{show}}" bindtap="close">
+    <view class="modal" catchtap="noop">
+      <view class="mt">{{editIdx >= 0 ? '编辑' : '新增'}}地址</view>
+      <input placeholder="收货人" value="{{form.name}}" bindinput="onName" />
+      <input placeholder="手机号" value="{{form.phone}}" bindinput="onPhone" />
+      <input placeholder="详细地址" value="{{form.detail}}" bindinput="onDetail" />
+      <view class="ma"><view bindtap="close">取消</view><view class="primary" bindtap="save">保存</view></view>
+    </view>
+  </view>
+</view>

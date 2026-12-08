@@ -1,0 +1,12 @@
+.page { min-height: 100vh; background: #F5F2EC; }
+.nav { height: 84rpx; background: #fff; border-bottom: 1rpx solid #E8E2D6; display: flex; align-items: center; justify-content: center; position: relative; }
+.nav-title { font-size: 32rpx; font-weight: 600; }
+.back { position: absolute; left: 24rpx; font-size: 44rpx; }
+.body { padding: 20rpx; }
+.row { display: flex; align-items: center; background: #fff; border: 1rpx solid #E8E2D6; border-radius: 14rpx; padding: 24rpx; margin-bottom: 16rpx; }
+.info { flex: 1; }
+.t { font-size: 28rpx; }
+.d { font-size: 22rpx; color: #8D887C; margin-top: 8rpx; }
+.del { font-size: 24rpx; color: #B25C4A; }
+.empty { text-align: center; color: #8D887C; font-size: 26rpx; padding: 160rpx 0; line-height: 2; }
+.empty text { color: #A6844F; }

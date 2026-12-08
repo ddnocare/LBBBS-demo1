@@ -1,0 +1,8 @@
+.nav { height: 88rpx; background: #fff; display: flex; align-items: center; justify-content: center; font-size: 32rpx; font-weight: 600; position: relative; border-bottom: 1rpx solid var(--line); }
+.back { position: absolute; left: 24rpx; font-size: 44rpx; }
+.list { height: calc(100vh - 88rpx); padding: 24rpx; }
+.item { background: #fff; border: 1rpx solid var(--line); border-radius: 16rpx; padding: 24rpx; margin-bottom: 16rpx; }
+.meta { font-size: 20rpx; color: var(--muted); }
+.text { font-size: 28rpx; margin: 14rpx 0; line-height: 1.6; }
+.reply { text-align: right; font-size: 24rpx; color: var(--gold); }
+.empty { text-align: center; color: var(--muted); font-size: 26rpx; padding: 100rpx 0; }

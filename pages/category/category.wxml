@@ -1,0 +1,38 @@
+<view class="page">
+  <view class="nav">
+    <view class="nav-title">{{title}}</view>
+    <view class="nav-caps"><view class="more">···</view><view class="round">◎</view></view>
+  </view>
+  <view class="search"><image class="ico-img" src="{{icons.search}}" mode="aspectFit" /><input placeholder="请输入编号或品类" value="{{keyword}}" bindinput="onInput" /></view>
+  <scroll-view class="chips" scroll-x>
+    <view class="chip {{item.code === type ? 'on' : ''}}" wx:for="{{categories}}" wx:key="code" data-type="{{item.code}}" bindtap="switchCategory">{{item.name}}</view>
+  </scroll-view>
+  <scroll-view class="chips" scroll-x>
+    <view class="chip {{item === chip ? 'on' : ''}}" wx:for="{{chips}}" wx:key="*this" data-name="{{item}}" bindtap="switchChip">{{item}}</view>
+  </scroll-view>
+  <scroll-view class="chips" scroll-x>
+    <view class="chip {{item === materialFilter ? 'on' : ''}}" wx:for="{{materials}}" wx:key="*this" data-name="{{item}}" bindtap="setMaterial">{{item}}</view>
+  </scroll-view>
+  <scroll-view class="chips" scroll-x>
+    <view class="chip {{item.key === priceFilter ? 'on' : ''}}" wx:for="{{prices}}" wx:key="key" data-name="{{item.key}}" bindtap="setPrice">{{item.name}}</view>
+  </scroll-view>
+  <view class="sortbar">
+    <text class="{{sort === 'default' ? 'on' : ''}}" data-sort="default" bindtap="setSort">综合</text>
+    <text class="{{sort === 'sales' ? 'on' : ''}}" data-sort="sales" bindtap="setSort">销量优先</text>
+    <text class="{{sort === 'up' ? 'on' : ''}}" data-sort="up" bindtap="setSort">价格从低到高</text>
+    <text class="{{sort === 'down' ? 'on' : ''}}" data-sort="down" bindtap="setSort">价格从高到低</text>
+  </view>
+  <view class="count">共 {{list.length}} 件商品</view>
+  <scroll-view class="scroll" scroll-y>
+    <view class="grid" wx:if="{{list.length}}">
+      <view class="card" wx:for="{{list}}" wx:key="code" data-code="{{item.code}}" bindtap="goDetail">
+        <image src="{{item.img}}" mode="aspectFit" />
+        <view class="n">{{item.code}}{{item.name}}</view>
+        <view class="m">{{item.rating}} 分 · 已售 {{item.sales}}</view>
+        <view class="p">¥ {{item.price}}</view>
+      </view>
+    </view>
+    <view class="state empty" wx:if="{{status === 'empty'}}">没有找到匹配的家具<text class="link" bindtap="reset">清空筛选</text></view>
+    <view class="state {{status}}" wx:if="{{status === 'loading' || status === 'error'}}">{{statusText}}<text class="retry" wx:if="{{status === 'error'}}" bindtap="retry">重试</text></view>
+  </scroll-view>
+</view>

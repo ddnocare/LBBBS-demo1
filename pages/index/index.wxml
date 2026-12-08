@@ -1,0 +1,52 @@
+﻿<view class="page">
+  <view class="nav">
+    <view class="nav-title">萝卜BBS</view>
+    <view class="nav-caps"><view class="more">···</view><view class="round">◎</view></view>
+  </view>
+
+  <scroll-view class="scroll" scroll-y enhanced show-scrollbar="{{false}}">
+    <view wx:if="{{status !== 'ready'}}" class="state {{status}}">{{statusText}}<text class="retry" wx:if="{{status === 'error'}}" bindtap="retry">重试</text></view>
+    <image class="hero" src="{{bannerImg}}" mode="widthFix" wx:if="{{status === 'ready'}}" />
+    <view class="quick" bindtap="goSearch"><text>搜索家具编号 / 材质 / 风格</text><text class="btn">搜索</text></view>
+    <view class="notice" bindtap="showNotice"><text class="tag">公告</text><text>{{noticeText}}</text><text class="more">更多 ›</text></view>
+
+    <view class="content">
+      <image class="banner" src="{{bannerImg}}" mode="widthFix" bindtap="goCategory" />
+      <view class="head"><text>品类导航</text><text class="more" bindtap="goCategory">查看全部 ›</text></view>
+      <view class="shortcuts">
+        <view class="shortcut" wx:for="{{shortcuts}}" wx:key="name" data-type="{{item.type}}" bindtap="goCategory">
+          <view class="circle"><view class="shape {{item.type}}"></view></view>
+          <text>{{item.name}}</text>
+        </view>
+      </view>
+
+      <view class="head"><text>热门推荐</text><text class="more" bindtap="goCategory">更多 ›</text></view>
+      <scroll-view class="hscroll" scroll-x>
+        <view class="mini" wx:for="{{hot}}" wx:key="code" data-code="{{item.code}}" bindtap="goDetail">
+          <image src="{{item.img}}" mode="aspectFit" />
+          <view class="n">{{item.code}}{{item.name}}</view>
+          <view class="p">¥ {{item.price}}</view>
+        </view>
+      </scroll-view>
+
+      <view class="story">
+        <view class="story-title">关于萝卜BBS</view>
+        <view class="story-text">一个关于原木家具与日常生活的分享空间。我们记录木材、工艺与真实入住案例，也欢迎你在这里发起话题、交换经验。</view>
+      </view>
+
+      <view class="head"><text>社区热帖</text><text class="more" bindtap="goCommunity">进入社区 ›</text></view>
+      <view class="post" wx:for="{{posts}}" wx:key="id" data-id="{{item.id}}" bindtap="goPost">
+        <view class="pt">{{item.title}}</view>
+        <view class="pb">{{item.body}}</view>
+        <view class="pm">{{item.author}} · {{item.likes}} 赞 · {{item.comments}} 评论</view>
+      </view>
+    </view>
+  </scroll-view>
+  <view class="mask" wx:if="{{showNotice}}" bindtap="hideNotice">
+    <view class="modal" catchtap="noop">
+      <view class="mt">公告与动态</view>
+      <view class="mi" wx:for="{{notices}}" wx:key="*this">{{index + 1}}. {{item}}</view>
+      <view class="mb" bindtap="hideNotice">知道了</view>
+    </view>
+  </view>
+</view>

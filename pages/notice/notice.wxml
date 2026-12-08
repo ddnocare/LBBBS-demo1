@@ -1,0 +1,10 @@
+<view class="page">
+  <view class="nav"><view class="back" bindtap="back">‹</view><view class="nav-title">{{current ? '公告详情' : '公告列表'}}</view></view>
+  <block wx:if="{{current}}">
+    <view class="detail"><view class="eyebrow">NOTICE</view><view class="title">{{current.title}}</view><view class="body">{{current.body}}</view></view>
+  </block>
+  <block wx:else>
+    <view class="item" wx:for="{{list}}" wx:key="id" data-i="{{index}}" bindtap="open"><b>{{item.title}}</b><span>{{item.body}}</span></view>
+    <view class="empty" wx:if="{{!list.length}}">暂无公告</view>
+  </block>
+</view>

@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>萝卜BBS · 商家管理后台</title>
+  <link rel="stylesheet" href="../style.css" />
+  <link rel="stylesheet" href="../design.css" />
+  <link rel="stylesheet" href="admin.css?v=2" />
+</head>
+<body>
+  <div id="login" class="admin-login">
+    <div class="login-box">
+      <div class="login-brand">萝</div>
+      <h1>萝卜BBS 商家后台</h1>
+      <p>管理商品、订单与客户咨询</p>
+      <input id="phone" placeholder="手机号" />
+      <input id="password" type="password" placeholder="密码" />
+      <button id="loginBtn">登录</button>
+      <div id="loginErr" class="err"></div>
+    </div>
+  </div>
+  <div id="app" style="display:none">
+    <aside class="sidebar">
+      <div class="brand">萝卜BBS <span>商家后台</span></div>
+      <nav id="nav"></nav>
+      <div class="side-foot"><span id="who"></span><button id="logout">退出</button></div>
+    </aside>
+    <main class="main">
+      <header class="topbar"><h2 id="title">数据看板</h2><span class="badge" id="merchantBadge">商家账号</span></header>
+      <div id="content"></div>
+    </main>
+  </div>
+  <div id="toast" class="toast"></div>
+  <script src="../shared/contracts.js"></script>
+  <script src="../design.js"></script>
+  <script src="ui.js"></script>
+  <script src="admin.js"></script>
+</body>
+</html>
