@@ -21,10 +21,9 @@ test('订单项缺颜色时回退默认，数量非法时拒绝', () => {
   assert.throws(() => C.normalizeOrderItem({ code: 'C101', name: '椅', price: 880, qty: 0 }), /数量必须大于 0/)
 })
 
-test('订单状态机合法流转：待发货→待收货→已完成，售后中→已完成', () => {
+test('订单状态机合法流转：待发货→待收货→已完成', () => {
   assert.equal(C.nextStatus(C.ORDER_STATUS.PENDING), C.ORDER_STATUS.SHIPPED)
   assert.equal(C.nextStatus(C.ORDER_STATUS.SHIPPED), C.ORDER_STATUS.DONE)
-  assert.equal(C.nextStatus(C.ORDER_STATUS.AFTER_SALE), C.ORDER_STATUS.DONE)
 })
 
 test('订单状态机非法流转返回 null：已完成不可再推进', () => {

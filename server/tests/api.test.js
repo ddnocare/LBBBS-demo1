@@ -183,8 +183,8 @@ test('商家可生成数据库备份，客户登出后 token 失效', async () =
   const m = await api('POST', '/api/auth/merchant', { phone: '13800000000', password: '123456' })
   const backup = await api('POST', '/api/admin/backup', {}, m.data.token)
   assert.equal(backup.ok, true)
-  assert.ok(backup.data.file.startsWith(BACKUP_DIR))
-  assert.ok(fs.existsSync(backup.data.file))
+  assert.ok(!path.isAbsolute(backup.data.file), 'backup response should not leak absolute path')
+  assert.ok(fs.existsSync(path.join(BACKUP_DIR, backup.data.file)))
 
   const c = await api('POST', '/api/auth/customer', { openid: 'logout-test', name: '登出测试' })
   const before = await api('GET', '/api/orders', null, c.data.token)

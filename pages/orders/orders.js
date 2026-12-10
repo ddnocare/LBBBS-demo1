@@ -50,10 +50,9 @@ Page({
     const o = this.data.orders[e.currentTarget.dataset.i]
     const flow = { '待收货': '已完成' }
     if (!o || !flow[o.status]) return
-    api.ensureCustomer().then(() => api.advanceOrder(o.no, flow[o.status])).then(updated => {
-      o.status = updated.status
-      this.setData({ orders: this.data.orders.slice() })
-      wx.showToast({ title: `订单已更新为${o.status}` })
+    api.ensureCustomer().then(() => api.advanceOrder(o.no, flow[o.status])).then(() => {
+      this.refresh()
+      wx.showToast({ title: '订单已更新' })
     }).catch(err => wx.showToast({ title: err.message, icon: 'none' }))
   },
   afterSale(e) {
@@ -63,9 +62,7 @@ Page({
       title: '申请售后', content: `确认为订单 ${o.no} 提交售后申请？`,
       success: r => {
         if (!r.confirm) return
-        api.ensureCustomer().then(() => api.afterSale(o.no)).then(() => app.syncServer()).then(() => {
-          o.status = '售后中'
-          this.setData({ orders: this.data.orders.slice() })
+        api.ensureCustomer().then(() => api.afterSale(o.no)).then(() => this.refresh()).then(() => {
           wx.showToast({ title: '售后已提交' })
         }).catch(err => wx.showToast({ title: err.message, icon: 'none' }))
       }

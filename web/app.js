@@ -17,7 +17,8 @@ const state = Object.assign({
   searchQuery: '', searchTab: 'product',
   modal: null, postCat: '全部', postDetail: null, detailTab: 'detail',
   materialFilter: '全部材质', priceFilter: 'all', galleryIdx: 0, selectedColor: null,
-  logged: false, notify: true, nickname: '萝卜用户', user: null, pay: 'wechat', errorDemo: false
+  logged: false, notify: true, nickname: '萝卜用户', user: null, pay: 'wechat', errorDemo: false,
+  pending: {}
 }, saved || {})
 
 const NOTICES = [
@@ -73,17 +74,23 @@ function toast(msg) {
   clearTimeout(toast._t)
   toast._t = setTimeout(() => toastEl.classList.remove('show'), 1800)
 }
+const BUSY = Symbol('busy')
+async function once(key, fn) {
+  if (state.pending[key]) { toast('正在处理，请稍候'); return BUSY }
+  state.pending[key] = true
+  try { return await fn() } finally { state.pending[key] = false }
+}
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 
-const nav = (title, back) => `<div class="nav">${back ? '<div class="back" data-act="back">‹</div>' : ''}<div class="nav-title">${title}</div><div class="nav-caps"><span>···</span><span>◎</span></div></div>`
+const nav = (title, back) => `<div class="nav">${back ? '<div class="back" data-act="back">‹</div>' : ''}<div class="nav-title">${esc(title)}</div><div class="nav-caps"><span>···</span><span>◎</span></div></div>`
 const svg = shape => shape === 'round' ? '<svg viewBox="0 0 30 24"><ellipse cx="15" cy="8" rx="13" ry="4"/><path d="M9 12v9M21 12v9"/></svg>' : shape === 'chair' ? '<svg viewBox="0 0 30 24"><path d="M5 7h20M9 7v12M21 7v12"/></svg>' : shape === 'cabinet' ? '<svg viewBox="0 0 30 24"><rect x="4" y="3" width="22" height="19"/><path d="M15 3v19"/></svg>' : shape === 'bed' ? '<svg viewBox="0 0 30 24"><path d="M2 18h26M4 18v-7h22v7M8 11V6h14v5"/></svg>' : '<svg viewBox="0 0 30 24"><path d="M2 7h26M8 7v13M22 7v13"/></svg>'
 
 function home() {
   const hot = PRODUCTS.desk.slice(0, 5)
-  return nav('萝卜BBS') + `
+  return nav(state.config && state.config.mallName ? state.config.mallName : '萝卜BBS') + `
     <img class="hero" src="${A}banner.jpg" />
     <div class="quick-search" data-act="search"><span>搜索家具编号 / 材质 / 风格</span><span>搜索</span></div>
-    <div class="notice-bar" data-act="notice"><span class="notice-tag">公告</span><span>${NOTICES[0]}</span><span style="margin-left:auto">更多 ›</span></div>
+    <div class="notice-bar" data-act="notice"><span class="notice-tag">公告</span><span>${esc(NOTICES[0] || '')}</span><span style="margin-left:auto">更多 ›</span></div>
     <div class="home-content">
       <div class="banner" data-act="goCategory" style="background:url('${A}banner.jpg') center/cover;height:150px;border-radius:12px;display:flex;align-items:center;padding:24px;box-sizing:border-box;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.5)"><div><div style="font-size:22px;font-weight:600">近期家具上新</div><div style="font-size:13px;margin-top:8px">白橡木 · 北美胡桃 · 侘寂生活</div><div style="font-size:12px;margin-top:12px;border:1px solid rgba(255,255,255,.8);border-radius:20px;padding:6px 16px;display:inline-block">点击进入 ›</div></div></div>
       <div class="section-head"><b>品类导航</b><small data-act="goCategory">查看全部 ›</small></div>
@@ -91,12 +98,12 @@ function home() {
         ${[['长桌类','desk','desk'],['圆桌类','round','round'],['椅类','chair','chair'],['柜类','cabinet','cabinet'],['床类','bed','bed'],['材质选择','material','material']].map(s => `<div class="shortcut" data-act="goCategory" data-type="${s[1]}"><div class="circle">${svg(s[2])}</div><span>${s[0]}</span></div>`).join('')}
       </div>
       <div class="section-head"><b>热门推荐</b><small data-act="goCategory">更多 ›</small></div>
-      <div class="h-scroll">${hot.map(p => `<div class="mini-card" data-act="detail" data-code="${p.code}"><img src="${A}${p.img}" /><div class="n">${p.code}${p.name}</div><div class="p">¥ ${p.price}</div></div>`).join('')}</div>
+      <div class="h-scroll">${hot.map(p => `<div class="mini-card" data-act="detail" data-code="${esc(p.code)}"><img src="${A}${esc(p.img)}" /><div class="n">${esc(p.code)}${esc(p.name)}</div><div class="p">¥ ${p.price}</div></div>`).join('')}</div>
       <div class="section-head"><b>案例灵感</b><small data-act="goCases">全部案例 ›</small></div>
-      <div class="h-scroll">${LBData.CASES.slice(0, 4).map((c, i) => `<div class="mini-card" data-act="case" data-idx="${i}"><img src="${A}${c.img}" style="height:100px;object-fit:cover" /><div class="n">${c.title}</div><div class="p">${c.material}</div></div>`).join('')}</div>
-      <div class="story" data-act="about"><h4>关于萝卜BBS</h4><p>一个关于原木家具与日常生活的分享空间。我们记录木材、工艺与真实入住案例，也欢迎你在这里发起话题、交换经验。</p><p style="color:#A6844F;margin-top:6px">了解更多 ›</p></div>
+      <div class="h-scroll">${LBData.CASES.slice(0, 4).map((c, i) => `<div class="mini-card" data-act="case" data-idx="${i}"><img src="${A}${esc(c.img)}" style="height:100px;object-fit:cover" /><div class="n">${esc(c.title)}</div><div class="p">${esc(c.material)}</div></div>`).join('')}</div>
+      <div class="story" data-act="about"><h4>关于${esc(state.config && state.config.mallName ? state.config.mallName : '萝卜BBS')}</h4><p>${esc(state.config && state.config.aboutContent ? state.config.aboutContent : '一个关于原木家具与日常生活的分享空间。我们记录木材、工艺与真实入住案例，也欢迎你在这里发起话题、交换经验。')}</p><p style="color:#A6844F;margin-top:6px">了解更多 ›</p></div>
       <div class="section-head"><b>社区热帖</b><small data-act="goCommunity">进入社区 ›</small></div>
-      ${posts.slice(0, 2).map(p => `<div class="post-mini" data-act="post" data-id="${p.id}"><b>${esc(p.title)}</b><p>${esc(p.body.slice(0, 40))}…</p><div class="meta">${p.author} · ${p.likes} 赞 · ${(state.comments[p.id] || []).length + p.comments} 评论</div></div>`).join('')}
+      ${posts.slice(0, 2).map(p => `<div class="post-mini" data-act="post" data-id="${p.id}"><b>${esc(p.title)}</b><p>${esc(p.body.slice(0, 40))}…</p><div class="meta">${esc(p.author)} · ${p.likes} 赞 · ${(state.comments[p.id] || []).length + p.comments} 评论</div></div>`).join('')}
     </div>`
 }
 
@@ -117,7 +124,7 @@ function filteredProducts() {
   if (opts.sort === 'sales') list.sort((a, b) => b.sales - a.sales)
   return list
 }
-const productCard = p => `<div class="product" data-act="detail" data-code="${p.code}"><img src="${A}${p.img}" /><div class="n">${p.code}${p.name}</div><div class="tagline">${p.tag} · ${p.material}</div><div class="p">¥ ${p.price}<span>${p.rating} 分 · 已售${p.sales}</span></div></div>`
+const productCard = p => `<div class="product" data-act="detail" data-code="${esc(p.code)}"><img src="${A}${esc(p.img)}" /><div class="n">${esc(p.code)}${esc(p.name)}</div><div class="tagline">${esc(p.tag)} · ${esc(p.material)}</div><div class="p">¥ ${p.price}<span>${esc(p.rating)} 分 · 已售${p.sales}</span></div></div>`
 
 function category() {
   const list = filteredProducts()
@@ -140,21 +147,21 @@ function detail() {
   const reviews = (state.reviews[p.code] || []).concat(LBService.reviews(p.code))
   return nav('商品详情', true) + `
     <div class="gallery">
-      <img class="detail-hero" src="${A}${p.gallery[state.galleryIdx] || p.img}" />
-      <div class="thumbs">${p.gallery.map((g, i) => `<img class="${i === state.galleryIdx ? 'on' : ''}" src="${A}${g}" data-act="gallery" data-idx="${i}" />`).join('')}</div>
+      <img class="detail-hero" src="${A}${esc(p.gallery[state.galleryIdx] || p.img)}" />
+      <div class="thumbs">${p.gallery.map((g, i) => `<img class="${i === state.galleryIdx ? 'on' : ''}" src="${A}${esc(g)}" data-act="gallery" data-idx="${i}" />`).join('')}</div>
     </div>
-    <div class="detail-info"><h2>${p.code}${p.name}</h2><div class="code">${p.tag} · 评分 ${p.rating} · 已售 ${p.sales} · 库存 ${p.stock}</div><div class="price">¥ ${p.price}</div>
+    <div class="detail-info"><h2>${esc(p.code)}${esc(p.name)}</h2><div class="code">${esc(p.tag)} · 评分 ${esc(p.rating)} · 已售 ${p.sales} · 库存 ${p.stock}</div><div class="price">¥ ${p.price}</div>
       <div class="color-row"><span>颜色</span>${['原木色','浅胡桃','深胡桃','哑光黑'].map(col => `<span class="color ${col === (state.selectedColor || p.color) ? 'on' : ''}" data-act="chooseColor" data-name="${col}">${col}</span>`).join('')}</div>
     </div>
     <div class="detail-tabs">${[['detail','商品详情'],['spec','规格参数'],['review','用户评价'],['related','同款推荐']].map(t => `<div class="${state.detailTab === t[0] ? 'on' : ''}" data-act="detailTab" data-name="${t[0]}">${t[1]}</div>`).join('')}</div>
     <div class="desc">${state.detailTab === 'spec'
-      ? `<div class="spec"><span>材质</span><span>${p.material}</span></div><div class="spec"><span>尺寸</span><span>${p.size}</span></div><div class="spec"><span>涂装</span><span>${state.selectedColor || p.color} · 木蜡油 / 哑光清漆可选</span></div><div class="spec"><span>工艺</span><span>实木榫卯 / 手工打磨</span></div><div class="spec"><span>发货</span><span>现货 3 天 / 定制 15-20 个工作日</span></div><div class="spec"><span>安装</span><span>同城免费上门安装</span></div>`
+      ? `<div class="spec"><span>材质</span><span>${esc(p.material)}</span></div><div class="spec"><span>尺寸</span><span>${esc(p.size)}</span></div><div class="spec"><span>涂装</span><span>${esc(state.selectedColor || p.color)} · 木蜡油 / 哑光清漆可选</span></div><div class="spec"><span>工艺</span><span>实木榫卯 / 手工打磨</span></div><div class="spec"><span>发货</span><span>现货 3 天 / 定制 15-20 个工作日</span></div><div class="spec"><span>安装</span><span>同城免费上门安装</span></div>`
       : state.detailTab === 'related'
-      ? `<div class="related-note">同为「${p.material}」材质的家具</div><div class="products">${LBService.related(p.code).map(productCard).join('')}</div>`
+      ? `<div class="related-note">同为「${esc(p.material)}」材质的家具</div><div class="products">${LBService.related(p.code).map(productCard).join('')}</div>`
       : state.detailTab === 'review'
-      ? `<div class="review-head"><b>${p.rating} 分</b><span>共 ${reviews.length} 条评价</span><span class="link" data-act="writeReview">写评价</span></div>${reviews.map(r => `<div class="review"><div class="rh"><b>${esc(r.author)}</b><span>${r.rating} 分 · ${r.date}</span></div><div class="rt">${esc(r.title)}</div><div class="rb">${esc(r.body)}</div></div>`).join('')}`
-      : `<p>${p.desc}</p>
-        ${c ? `<div class="link-card" data-act="viewCase" data-idx="${LBData.CASES.indexOf(c)}"><div class="lc-t">同款案例 · ${c.title}</div><div class="lc-d">${c.desc}</div><div class="lc-more">查看案例 ›</div></div>` : ''}
+      ? `<div class="review-head"><b>${esc(p.rating)} 分</b><span>共 ${reviews.length} 条评价</span><span class="link" data-act="writeReview">写评价</span></div>${reviews.map(r => `<div class="review"><div class="rh"><b>${esc(r.author)}</b><span>${esc(r.rating)} 分 · ${esc(r.date)}</span></div><div class="rt">${esc(r.title)}</div><div class="rb">${esc(r.body)}</div></div>`).join('')}`
+      : `<p>${esc(p.desc)}</p>
+        ${c ? `<div class="link-card" data-act="viewCase" data-idx="${LBData.CASES.indexOf(c)}"><div class="lc-t">同款案例 · ${esc(c.title)}</div><div class="lc-d">${esc(c.desc)}</div><div class="lc-more">查看案例 ›</div></div>` : ''}
         ${relatedPosts.length ? `<div class="link-card" data-act="viewPost" data-id="${relatedPosts[0].id}"><div class="lc-t">社区讨论 · ${esc(relatedPosts[0].title)}</div><div class="lc-d">${esc(relatedPosts[0].body.slice(0, 50))}…</div><div class="lc-more">去看看 ›</div></div>` : ''}`}</div>
     <div class="action-bar">
       <div class="mini" data-act="fav">${faved ? '已收藏' : '收藏'}</div>
@@ -168,7 +175,7 @@ function cart() {
   const items = Object.values(state.cart)
   const total = items.reduce((s, i) => s + i.qty * i.p.price, 0)
   return nav('购物车', true) + `
-    ${items.length ? `<div class="cart-list">${items.map(i => `<div class="cart-item"><img src="${A}${i.p.img}" /><div class="info"><div class="nm">${i.p.code}${i.p.name}</div><div class="pr">¥ ${i.p.price}</div><div class="qty"><b data-act="qty" data-code="${i.p.code}" data-d="-1">−</b><i>${i.qty}</i><b data-act="qty" data-code="${i.p.code}" data-d="1">＋</b></div></div></div>`).join('')}</div>
+    ${items.length ? `<div class="cart-list">${items.map(i => `<div class="cart-item"><img src="${A}${esc(i.p.img)}" /><div class="info"><div class="nm">${esc(i.p.code)}${esc(i.p.name)}</div><div class="pr">¥ ${i.p.price}</div><div class="qty"><b data-act="qty" data-code="${esc(i.p.code)}" data-d="-1">−</b><i>${i.qty}</i><b data-act="qty" data-code="${esc(i.p.code)}" data-d="1">＋</b></div></div></div>`).join('')}</div>
     <div class="cart-foot"><span class="clear" data-act="clearCart">清空</span><div class="total">合计 <b>¥ ${total}</b></div><span class="clear" data-act="submitCart">询价</span><div class="submit" data-act="checkout">去结算</div></div>` : `<div class="empty-state">购物车还是空的<br/>去挑选一件喜欢的家具吧<br/><span class="link" data-act="goCategory">去挑选家具 ›</span></div>`}`
 }
 
@@ -178,16 +185,16 @@ function material() {
     <div class="notice">产品图册持续更新中，更多家具款式敬请期待</div>
     <img class="cover" src="${A}material.jpg" />
     <div class="chips">${Object.keys(MATERIALS).map(k => `<div class="chip ${k === state.material ? 'on' : ''}" data-act="material" data-name="${k}">${k}</div>`).join('')}</div>
-    <div class="guide"><div class="guide-en">ZWOD ${m.en} GUIDE</div><div class="guide-title">${state.material}实木家具常见问题</div>
+    <div class="guide"><div class="guide-en">ZWOD ${esc(m.en)} GUIDE</div><div class="guide-title">${esc(state.material)}实木家具常见问题</div>
       ${m.faqs.map((f, i) => `<div class="qa ${i === 0 ? 'open' : ''}"><div class="q" data-act="accordion">${esc(f[0])}<span>${i === 0 ? '−' : '+'}</span></div><div class="a">${esc(f[1])}</div></div>`).join('')}
     </div>`
 }
 
 function cases() {
   const list = LBService.cases(state.caseCat)
-  return nav('萝卜BBS') + `<div class="section-title">案例展示</div><div class="underline"></div>
+  return nav(state.config && state.config.mallName ? state.config.mallName : '萝卜BBS') + `<div class="section-title">案例展示</div><div class="underline"></div>
     <div class="cases-body"><div class="case-side">${['家装','商业空间','工厂实拍'].map(c => `<div class="${c === state.caseCat ? 'on' : ''}" data-act="caseCat" data-name="${c}">${c}</div>`).join('')}</div>
-    <div class="case-grid">${list.map(c => `<div class="case-card" data-act="case" data-idx="${CASES.indexOf(c)}"><img src="${A}${c.img}" /><div class="t">${c.title}</div><div class="p">${c.place}</div><div class="case-product">同款 ${c.product}</div></div>`).join('')}</div></div>`
+    <div class="case-grid">${list.map(c => `<div class="case-card" data-act="case" data-idx="${CASES.indexOf(c)}"><img src="${A}${esc(c.img)}" /><div class="t">${esc(c.title)}</div><div class="p">${esc(c.place)}</div><div class="case-product">同款 ${esc(c.product)}</div></div>`).join('')}</div></div>`
 }
 
 function community() {
@@ -196,7 +203,7 @@ function community() {
   return nav('萝卜社区') + `
     <div class="community-head"><b>萝卜社区</b><span data-act="newPost">发起话题</span></div>
     <div class="community-tags">${cats.map(c => `<div class="chip ${c === state.postCat ? 'on' : ''}" data-act="postCat" data-name="${c}">${c}</div>`).join('')}</div>
-    <div class="post-list">${list.map(p => { const pr = p.product && findProduct(p.product); return `<div class="post" data-act="post" data-id="${p.id}"><span class="tag">${p.cat}</span><h4>${esc(p.title)}</h4><p>${esc(p.body.slice(0, 48))}…</p>${pr ? `<div class="post-product" data-act="detail" data-code="${pr.code}"><img src="${A}${pr.img}" /><div><b>${pr.code}${pr.name}</b><span>¥${pr.price} · 查看同款 ›</span></div></div>` : ''}<div class="meta"><span>${p.author}</span><span>${p.likes} 赞</span><span>${(state.comments[p.id] || []).length + p.comments} 回复</span></div></div>` }).join('')}</div>`
+    <div class="post-list">${list.map(p => { const pr = p.product && findProduct(p.product); return `<div class="post" data-act="post" data-id="${p.id}"><span class="tag">${esc(p.cat)}</span><h4>${esc(p.title)}</h4><p>${esc(p.body.slice(0, 48))}…</p>${pr ? `<div class="post-product" data-act="detail" data-code="${esc(pr.code)}"><img src="${A}${esc(pr.img)}" /><div><b>${esc(pr.code)}${esc(pr.name)}</b><span>¥${pr.price} · 查看同款 ›</span></div></div>` : ''}<div class="meta"><span>${esc(p.author)}</span><span>${p.likes} 赞</span><span>${(state.comments[p.id] || []).length + p.comments} 回复</span></div></div>` }).join('')}</div>`
 }
 
 function postDetail() {
@@ -204,8 +211,8 @@ function postDetail() {
   if (!p) return community()
   const cs = state.comments[p.id] || []
   const pr = p.product && findProduct(p.product)
-  return nav('话题详情', true) + `<div class="post-detail"><span class="tag">${p.cat}</span><h2>${esc(p.title)}</h2><div class="meta" style="font-size:12px;color:#999">${p.author} · ${p.likes} 赞 · ${cs.length} 条回复</div><div class="body">${esc(p.body)}</div>
-    ${pr ? `<div class="link-card" data-act="detail" data-code="${pr.code}"><div class="lc-t">话题同款 · ${pr.code}${pr.name}</div><div class="lc-d">¥${pr.price} · ${pr.material} · ${pr.size}</div><div class="lc-more">查看商品详情 ›</div></div>` : ''}
+  return nav('话题详情', true) + `<div class="post-detail"><span class="tag">${esc(p.cat)}</span><h2>${esc(p.title)}</h2><div class="meta" style="font-size:12px;color:#999">${esc(p.author)} · ${p.likes} 赞 · ${cs.length} 条回复</div><div class="body">${esc(p.body)}</div>
+    ${pr ? `<div class="link-card" data-act="detail" data-code="${esc(pr.code)}"><div class="lc-t">话题同款 · ${esc(pr.code)}${esc(pr.name)}</div><div class="lc-d">¥${pr.price} · ${esc(pr.material)} · ${esc(pr.size)}</div><div class="lc-more">查看商品详情 ›</div></div>` : ''}
     <div style="margin-top:30px;display:flex;gap:10px"><div style="flex:1;text-align:center;padding:12px;background:#EFEAE0;border-radius:20px;cursor:pointer" data-act="like" data-id="${p.id}">点赞 ${p.likes}</div><div style="flex:1;text-align:center;padding:12px;background:#A6844F;color:#fff;border-radius:20px;cursor:pointer" data-act="comment">写回复</div></div>
     <div style="font-size:14px;font-weight:600;margin-top:26px">全部回复</div>
     ${cs.length ? cs.map(c => `<div class="comment"><b>${esc(c.author)}</b><p>${esc(c.body)}</p></div>`).join('') : '<div class="empty-state" style="padding:30px 0">还没有回复，来说两句吧</div>'}
@@ -220,7 +227,7 @@ function mine() {
   ]
   return nav('个人中心') + `
     <div class="user"><div class="avatar">萝</div><div class="user-info"><div class="n" data-act="profile">${state.logged ? esc(state.nickname) : '请点击登录'}</div><div class="t">${state.logged ? '欢迎回到萝卜BBS' : '注册/登录享更多特权'}</div></div><div class="login-btn" data-act="${state.logged ? 'profile' : 'auth'}">${state.logged ? '已登录' : '立即登录'}</div></div>
-    <div class="member-card"><div><b>${state.points >= 1000 ? '银卡会员' : '普通会员'}</b><span>积分 ${state.points} · 优惠券 ${state.coupons.length} 张</span></div><div class="mc-level">${state.points >= 1000 ? 'LV2' : 'LV1'}</div></div>
+    <div class="member-card"><div><b>${esc((state.config && state.config.memberLevels && (state.config.memberLevels[state.points >= 1000 ? '2' : '1'] || state.config.memberLevels[state.points >= 1000 ? 2 : 1])) || (state.points >= 1000 ? '银卡会员' : '普通会员'))}</b><span>积分 ${state.points} · 优惠券 ${state.coupons.length} 张</span></div><div class="mc-level">${state.points >= 1000 ? 'LV2' : 'LV1'}</div></div>
     <div class="panel"><h3>我的功能</h3><div class="funcs">${funcs.map(f => `<div class="func" data-act="${f[1]}"><div class="fi">${f[2]}</div><span>${f[0]}</span></div>`).join('')}</div></div>
     <div class="panel"><h3>我的询价</h3>${(state.inquiryRows || []).slice(0, 3).map((i, idx) => `<div class="list-row"><span>${esc(i.title || i.text)} · ${esc(i.desc || i.status || '待回复')}</span><span class="del" data-act="delInquiry" data-idx="${idx}">删除</span></div>`).join('') || '<div class="list-row"><span>暂无询价记录</span><span>›</span></div>'}<div class="list-row" data-act="inquiryList"><span>查看全部</span><span>›</span></div></div>
     <div class="panel"><h3>更多</h3><div class="list-row" data-act="goCommunity"><span>萝卜社区</span><span>›</span></div><div class="list-row" data-act="login"><span>${state.logged ? '账号与安全' : '登录 / 注册'}</span><span>›</span></div><div class="list-row" data-act="about"><span>关于萝卜BBS</span><span>›</span></div></div>`
@@ -228,7 +235,7 @@ function mine() {
 
 function favListView() {
   const items = state.favorites.map(c => findProduct(c)).filter(Boolean)
-  return nav('我的收藏', true) + `<div style="padding:12px">${items.length ? items.map(p => `<div class="cart-item"><img src="${A}${p.img}" /><div class="info"><div class="nm" data-act="detail" data-code="${p.code}">${p.code}${p.name} · ¥${p.price}</div><div class="pr"><span data-act="delFav" data-code="${p.code}" style="color:#B25C4A">移除收藏</span></div></div></div>`).join('') : '<div class="empty-state">还没有收藏的家具<br/><span class="link" data-act="goCategory">去挑几件 ›</span></div>'}</div>`
+  return nav('我的收藏', true) + `<div style="padding:12px">${items.length ? items.map(p => `<div class="cart-item"><img src="${A}${esc(p.img)}" /><div class="info"><div class="nm" data-act="detail" data-code="${esc(p.code)}">${esc(p.code)}${esc(p.name)} · ¥${p.price}</div><div class="pr"><span data-act="delFav" data-code="${esc(p.code)}" style="color:#B25C4A">移除收藏</span></div></div></div>`).join('') : '<div class="empty-state">还没有收藏的家具<br/><span class="link" data-act="goCategory">去挑几件 ›</span></div>'}</div>`
 }
 function inquiryListView() {
   const rows = state.inquiryRows || state.inquiries.map((x, i) => ({ id: null, title: x, desc: '待回复' }))
@@ -239,19 +246,19 @@ function modalHtml() {
   if (!state.modal) return ''
   const m = state.modal
   if (m.type === 'auth') return `<div class="modal-mask"><div class="modal"><div class="title">微信授权</div><div class="body"><div class="brand">萝</div><div class="brand-name">萝卜BBS</div><div class="permission-title">申请获取以下权限</div><div class="permission">获取您的公开信息（头像、昵称等）</div></div><div class="actions"><div data-act="closeModal">取消</div><div data-act="authConfirm">确认授权</div></div></div></div>`
-  if (m.type === 'notice') return `<div class="modal-mask"><div class="modal"><div class="title">公告与动态</div><div class="body">${NOTICES.map((n, i) => `<div class="list-row"><span>${i + 1}. ${n}</span></div>`).join('')}</div><div class="actions"><div data-act="closeModal">知道了</div></div></div></div>`
-  if (m.type === 'case') { const c = CASES[m.idx]; return `<div class="modal-mask"><div class="modal"><div class="title">${c.title}</div><div class="body"><img src="${A}${c.img}" style="width:100%;border-radius:8px" /><div style="text-align:left;font-size:13px;line-height:1.9;color:#6F6A5F;margin-top:12px">${c.desc}</div><div class="case-meta">用材：${c.material}</div></div><div class="actions" style="font-size:13px"><div data-act="closeModal">关闭</div><div data-act="caseInquire">咨询同款</div><div data-act="caseMaterial">看材质</div><div data-act="caseProduct">看同款</div></div></div></div>` }
+  if (m.type === 'notice') return `<div class="modal-mask"><div class="modal"><div class="title">公告与动态</div><div class="body">${NOTICES.map((n, i) => `<div class="list-row"><span>${i + 1}. ${esc(n)}</span></div>`).join('')}</div><div class="actions"><div data-act="closeModal">知道了</div></div></div></div>`
+  if (m.type === 'case') { const c = CASES[m.idx]; return `<div class="modal-mask"><div class="modal"><div class="title">${esc(c.title)}</div><div class="body"><img src="${A}${esc(c.img)}" style="width:100%;border-radius:8px" /><div style="text-align:left;font-size:13px;line-height:1.9;color:#6F6A5F;margin-top:12px">${esc(c.desc)}</div><div class="case-meta">用材：${esc(c.material)}</div></div><div class="actions" style="font-size:13px"><div data-act="closeModal">关闭</div><div data-act="caseInquire">咨询同款</div><div data-act="caseMaterial">看材质</div><div data-act="caseProduct">看同款</div></div></div></div>` }
   if (m.type === 'newPost') return `<div class="modal-mask"><div class="modal"><div class="title">发起话题</div><div class="body"><div class="form-field"><label>分类</label><select id="postCatSel" style="width:100%;padding:9px;border:1px solid var(--line);border-radius:8px"><option>选购经验</option><option>搭配灵感</option><option>保养 DIY</option></select></div><div class="form-field"><label>标题</label><input id="postTitle" placeholder="说点什么吧" /></div><div class="form-field"><label>内容</label><textarea id="postBody" placeholder="分享你的经验或问题"></textarea></div></div><div class="actions"><div data-act="closeModal">取消</div><div data-act="publish">发布</div></div></div></div>`
   if (m.type === 'comment') return `<div class="modal-mask"><div class="modal"><div class="title">写回复</div><div class="body"><div class="form-field"><label>回复内容</label><textarea id="commentBody" placeholder="友善地分享你的想法"></textarea></div></div><div class="actions"><div data-act="closeModal">取消</div><div data-act="sendComment">发布回复</div></div></div></div>`
   if (m.type === 'reserve') return `<div class="modal-mask"><div class="modal"><div class="title">预约上门量尺</div><div class="body"><div class="form-field"><label>称呼</label><input id="rsName" placeholder="怎么称呼您" /></div><div class="form-field"><label>联系电话</label><input id="rsPhone" placeholder="手机号码" /></div><div class="form-field"><label>预计时间</label><input id="rsTime" placeholder="例如：本周末" /></div></div><div class="actions"><div data-act="closeModal">取消</div><div data-act="reserveSubmit">提交预约</div></div></div></div>`
   if (m.type === 'profile') return `<div class="modal-mask"><div class="modal"><div class="title">编辑资料</div><div class="body"><div class="form-field"><label>昵称</label><input id="nickInput" value="${esc(state.nickname)}" /></div><div class="permission" style="font-size:12px;color:#8D887C;text-align:center">资料将同步到服务端账号</div></div><div class="actions"><div data-act="closeModal">取消</div><div data-act="saveProfile">保存</div></div></div></div>`
-  if (m.type === 'settings') return `<div class="modal-mask"><div class="modal"><div class="title">设置</div><div class="body"><div class="list-row" data-act="profile"><span>个人资料</span><span>${esc(state.nickname)} ›</span></div><div class="list-row" data-act="toggleNotify"><span>消息通知</span><span>${state.notify ? '已开启' : '已关闭'}</span></div><div class="list-row" data-act="clearData"><span>清空本地数据</span><span>›</span></div></div><div class="actions"><div data-act="closeModal">关闭</div></div></div></div>`
-  if (m.type === 'about') return `<div class="modal-mask"><div class="modal"><div class="title">关于萝卜BBS</div><div class="body"><div class="brand">萝</div><div class="brand-name">萝卜BBS</div><div style="font-size:13px;line-height:2;color:#6F6A5F;margin-top:14px;text-align:left">一个关于原木家具与生活方式的分享空间。<br/>记录木材、工艺与真实案例，也欢迎发起话题交流。<br/>版本 1.4.0 · 独立复刻预览版</div></div><div class="actions"><div data-act="closeModal">关闭</div></div></div></div>`
+  if (m.type === 'settings') return `<div class="modal-mask"><div class="modal"><div class="title">设置</div><div class="body"><div class="list-row" data-act="profile"><span>个人资料</span><span>${esc(state.nickname)} ›</span></div><div class="list-row" data-act="toggleNotify"><span>消息通知</span><span>${state.notify ? '已开启' : '已关闭'}</span></div>${state.logged ? '<div class="list-row" data-act="logout"><span>退出登录</span><span>›</span></div>' : ''}<div class="list-row" data-act="clearData"><span>清空本地数据</span><span>›</span></div></div><div class="actions"><div data-act="closeModal">关闭</div></div></div></div>`
+  if (m.type === 'about') return `<div class="modal-mask"><div class="modal"><div class="title">关于${esc(state.config && state.config.mallName ? state.config.mallName : '萝卜BBS')}</div><div class="body"><div class="brand">萝</div><div class="brand-name">${esc(state.config && state.config.mallName ? state.config.mallName : '萝卜BBS')}</div><div style="font-size:13px;line-height:2;color:#6F6A5F;margin-top:14px;text-align:left">${esc(state.config && state.config.aboutContent ? state.config.aboutContent : '一个关于原木家具与生活方式的分享空间。')}<br/>版本 1.4.0 · 独立复刻预览版</div></div><div class="actions"><div data-act="closeModal">关闭</div></div></div></div>`
   if (m.type === 'address') { const a = m.address || {}; return `<div class="modal-mask"><div class="modal"><div class="title">${m.idx != null ? '编辑' : '新增'}地址</div><div class="body"><div class="form-field"><label>收货人</label><input id="adName" value="${esc(a.name || '')}" placeholder="姓名" /></div><div class="form-field"><label>手机号</label><input id="adPhone" value="${esc(a.phone || '')}" placeholder="手机号" /></div><div class="form-field"><label>详细地址</label><input id="adDetail" value="${esc(a.detail || '')}" placeholder="省市区 + 街道门牌" /></div><div class="form-field"><label>设为默认</label><select id="adDef"><option ${a.def ? 'selected' : ''}>是</option><option ${!a.def ? 'selected' : ''}>否</option></select></div></div><div class="actions"><div data-act="closeModal">取消</div><div data-act="saveAddress">保存</div></div></div></div>` }
   if (m.type === 'rate') return `<div class="modal-mask"><div class="modal"><div class="title">评价本次服务</div><div class="body"><div class="stars">${[1,2,3,4,5].map(n => `<span data-act="setStar" data-n="${n}">${state.serviceRating >= n ? '★' : '☆'}</span>`).join('')}</div></div><div class="actions"><div data-act="closeModal">取消</div><div data-act="saveRating">提交</div></div></div></div>`
   if (m.type === 'review') return `<div class="modal-mask"><div class="modal"><div class="title">写评价</div><div class="body"><div class="form-field"><label>一句话评价</label><input id="rvTitle" placeholder="例如：质感很好" /></div><div class="form-field"><label>详细体验</label><textarea id="rvBody" placeholder="说说你的使用感受"></textarea></div></div><div class="actions"><div data-act="closeModal">取消</div><div data-act="saveReview">发布</div></div></div></div>`
-  if (m.type === 'pay') return `<div class="modal-mask"><div class="modal"><div class="title">确认支付</div><div class="body" style="text-align:center"><div class="brand">¥</div><div class="brand-name">${m.total}</div><div class="permission-title">订单 ${m.no}</div><div class="permission">确认后服务端会创建支付流水并等待回调结果</div></div><div class="actions"><div data-act="cancelPay" data-pid="${m.pid}">取消支付</div><div data-act="confirmPay" data-pid="${m.pid}">确认支付</div></div></div></div>`
-  if (m.type === 'order') { const o = state.orders[m.idx]; return `<div class="modal-mask"><div class="modal"><div class="title">订单详情</div><div class="body"><div style="text-align:left"><div class="order-no">${o.no} · ${o.status}</div>${o.items.map(it => { const p = it.p || findProduct(it.code); return `<div class="oi"><img src="${A}${(p && p.img) || it.img || ''}"/><span>${it.code || (p && p.code)}${it.name || (p && p.name)} ×${it.qty}</span></div>` }).join('')}<div class="order-total">商品 ¥${o.subtotal || o.total} · 优惠 -¥${o.discount || 0}<br/>实付 ¥${o.total}</div><div class="muted">优惠券：${o.coupon || '无'} · 支付方式：${o.pay || '微信支付'}<br/>收货：${esc(o.address ? o.address.name + ' ' + o.address.detail : '未填写')}</div></div></div><div class="actions" style="font-size:13px"><div data-act="closeModal">关闭</div>${o.status === '待收货' ? `<div data-act="nextStatus" data-idx="${m.idx}">确认收货</div>` : ''}<div data-act="reorder" data-idx="${m.idx}">再次购买</div>${o.status !== '售后中' ? `<div data-act="afterSale" data-idx="${m.idx}">申请售后</div>` : ''}</div></div></div>` }
+  if (m.type === 'pay') return `<div class="modal-mask"><div class="modal"><div class="title">确认支付</div><div class="body" style="text-align:center"><div class="brand">¥</div><div class="brand-name">${esc(m.total)}</div><div class="permission-title">订单 ${esc(m.no)}</div><div class="permission">确认后服务端会创建支付流水并等待回调结果</div></div><div class="actions"><div data-act="cancelPay" data-pid="${esc(m.pid)}">取消支付</div><div data-act="confirmPay" data-pid="${esc(m.pid)}">确认支付</div></div></div></div>`
+  if (m.type === 'order') { const o = state.orders[m.idx]; return `<div class="modal-mask"><div class="modal"><div class="title">订单详情</div><div class="body"><div style="text-align:left"><div class="order-no">${esc(o.no)} · ${esc(o.status)}</div>${o.items.map(it => { const p = it.p || findProduct(it.code); return `<div class="oi"><img src="${A}${esc((p && p.img) || it.img || '')}"/><span>${esc(it.code || (p && p.code))}${esc(it.name || (p && p.name))} ×${it.qty}</span></div>` }).join('')}<div class="order-total">商品 ¥${o.subtotal || o.total} · 优惠 -¥${o.discount || 0}<br/>实付 ¥${o.total}</div><div class="muted">优惠券：${esc(o.coupon || '无')} · 支付方式：${esc(o.pay || '微信支付')}<br/>收货：${esc(o.address ? o.address.name + ' ' + o.address.detail : '未填写')}</div></div></div><div class="actions" style="font-size:13px"><div data-act="closeModal">关闭</div>${o.status === '待收货' ? `<div data-act="nextStatus" data-idx="${m.idx}">确认收货</div>` : ''}<div data-act="reorder" data-idx="${m.idx}">再次购买</div>${o.status !== '售后中' ? `<div data-act="afterSale" data-idx="${m.idx}">申请售后</div>` : ''}</div></div></div>` }
   return ''
 }
 
@@ -259,7 +266,7 @@ function login() {
   return nav('会员登录', true) + `<div class="login-page">
     <div class="login-brand">萝</div><h2>登录萝卜BBS</h2>
     <div class="form-field"><label>手机号</label><input id="phone" placeholder="请输入手机号" /></div>
-    <div class="form-field"><label>验证码</label><div class="code-row"><input id="smsCode" placeholder="4 位验证码" /><span data-act="getCode">获取验证码</span></div></div>
+    <div class="form-field"><label>验证码</label><div class="code-row"><input id="smsCode" placeholder="6 位验证码" /><span data-act="getCode">获取验证码</span></div></div>
     <div class="agree" data-act="toggleAgree"><span>${state.agree ? '☑' : '☐'}</span> 我已阅读并同意《用户协议》与《隐私政策》</div>
     <div class="primary-btn" data-act="submitLogin">登录 / 注册</div>
     <div class="login-tip">验证码由服务端校验，请在短信中获取后填写</div>
@@ -285,8 +292,8 @@ function checkout() {
   const addr = state.addresses.find(a => a.def) || state.addresses[0]
   return nav('确认订单', true) + `<div class="checkout">
     <div class="checkout-card" data-act="addresses"><div class="ct">${addr ? esc(addr.name) + ' ' + esc(addr.phone) : '请选择收货地址'}</div><div class="cd">${addr ? esc(addr.detail) : '点击添加'}</div><span>›</span></div>
-    <div class="checkout-card"><div class="ct">商品清单</div>${items.map(i => `<div class="co"><img src="${A}${i.p.img}" /><div><div>${i.p.code}${i.p.name}</div><div class="muted">${i.color || '原木色'} · ¥${i.p.price} × ${i.qty}</div></div></div>`).join('')}</div>
-    <div class="checkout-card"><div class="ct">优惠券</div><div class="pay-row ${state.usedCoupon ? '' : 'on'}" data-act="chooseCoupon" data-id="">${state.usedCoupon ? '○' : '◉'} 不使用优惠券</div>${state.coupons.filter(c => c.usable !== false && c.status !== 'USED' && c.status !== 'CANCELED').map(c => `<div class="pay-row ${subtotal < c.threshold ? 'disabled' : ''} ${state.usedCoupon === c.id ? 'on' : ''}" data-act="chooseCoupon" data-id="${c.id}">${state.usedCoupon === c.id ? '◉' : '○'} ${c.name}${subtotal < c.threshold ? '（未满足）' : ''}</div>`).join('')}</div>
+    <div class="checkout-card"><div class="ct">商品清单</div>${items.map(i => `<div class="co"><img src="${A}${esc(i.p.img)}" /><div><div>${esc(i.p.code)}${esc(i.p.name)}</div><div class="muted">${esc(i.color || '原木色')} · ¥${i.p.price} × ${i.qty}</div></div></div>`).join('')}</div>
+    <div class="checkout-card"><div class="ct">优惠券</div><div class="pay-row ${state.usedCoupon ? '' : 'on'}" data-act="chooseCoupon" data-id="">${state.usedCoupon ? '○' : '◉'} 不使用优惠券</div>${state.coupons.filter(c => c.usable !== false && c.status !== 'USED' && c.status !== 'CANCELED').map(c => `<div class="pay-row ${subtotal < c.threshold ? 'disabled' : ''} ${state.usedCoupon === c.id ? 'on' : ''}" data-act="chooseCoupon" data-id="${esc(c.id)}">${state.usedCoupon === c.id ? '◉' : '○'} ${esc(c.name)}${subtotal < c.threshold ? '（未满足）' : ''}</div>`).join('')}</div>
     <div class="checkout-card"><div class="ct">积分抵扣</div><div class="pay-row ${state.usePoints ? 'on' : ''}" data-act="togglePoints">${state.usePoints ? '◉' : '○'} 使用积分（${state.points} 积分，${rules.step} 积分抵 ¥${rules.step / rules.useDivisor}）</div></div>
     <div class="checkout-card"><div class="ct">支付方式</div>${[['wechat','微信支付'],['alipay','支付宝'],['cod','货到付款']].map(p => `<div class="pay-row" data-act="choosePay" data-name="${p[0]}"><span>${state.pay === p[0] ? '◉' : '○'}</span> ${p[1]}</div>`).join('')}</div>
     <div class="checkout-card"><div class="ct">订单备注</div><input id="remark" placeholder="选填，如送货时间" /></div>
@@ -294,18 +301,18 @@ function checkout() {
 }
 
 function orders() {
-  return nav('我的订单', true) + `<div class="order-list">${state.orders.length ? state.orders.map((o, i) => `<div class="order-card" data-act="orderDetail" data-idx="${i}"><div class="oh"><span>订单号 ${o.no}</span><em>${o.status}</em></div>${o.items.map(it => { const p = it.p || findProduct(it.code); return `<div class="oi"><img src="${A}${(p && p.img) || it.img || ''}"/><span>${it.code || (p && p.code)}${it.name || (p && p.name)} ×${it.qty}</span></div>` }).join('')}<div class="of">合计 ¥${o.total}</div>${o.status === '待支付' ? `<div class="pay-cta" data-act="payOrder" data-no="${o.no}" data-pid="${o.paymentId || ''}" data-total="${o.total}">去支付 ¥${o.total} ›</div>` : ''}</div>`).join('') : '<div class="empty-state">还没有订单<br/><span class="link" data-act="goCategory">去逛逛 ›</span></div>'}</div>`
+  return nav('我的订单', true) + `<div class="order-list">${state.orders.length ? state.orders.map((o, i) => `<div class="order-card" data-act="orderDetail" data-idx="${i}"><div class="oh"><span>订单号 ${esc(o.no)}</span><em>${esc(o.status)}</em></div>${o.items.map(it => { const p = it.p || findProduct(it.code); return `<div class="oi"><img src="${A}${esc((p && p.img) || it.img || '')}"/><span>${esc(it.code || (p && p.code))}${esc(it.name || (p && p.name))} ×${it.qty}</span></div>` }).join('')}<div class="of">合计 ¥${o.total}</div>${o.status === '待支付' ? `<div class="pay-cta" data-act="payOrder" data-no="${esc(o.no)}" data-pid="${esc(o.paymentId || '')}" data-total="${o.total}">去支付 ¥${o.total} ›</div>` : ''}</div>`).join('') : '<div class="empty-state">还没有订单<br/><span class="link" data-act="goCategory">去逛逛 ›</span></div>'}</div>`
 }
 
 function messages() {
-  return nav('消息中心', true) + `<div class="msg-tools"><span data-act="readAll">全部标为已读</span><span data-act="clearMessages">清空消息</span></div><div class="msg-list">${state.messages.length ? state.messages.map((m, i) => `<div class="msg ${m.read ? '' : 'unread'}" data-act="messageLink" data-idx="${i}" data-link="${m.link || 'messages'}"><div class="mt">${esc(m.title)}</div><div class="mb">${esc(m.body)}</div><div class="mf">${m.time}</div></div>`).join('') : '<div class="empty-state">暂无消息</div>'}</div>`
+  return nav('消息中心', true) + `<div class="msg-tools"><span data-act="readAll">全部标为已读</span><span data-act="clearMessages">清空消息</span></div><div class="msg-list">${state.messages.length ? state.messages.map((m, i) => `<div class="msg ${m.read ? '' : 'unread'}" data-act="messageLink" data-idx="${i}" data-link="${esc(m.link || 'messages')}"><div class="mt">${esc(m.title)}</div><div class="mb">${esc(m.body)}</div><div class="mf">${esc(m.time)}</div></div>`).join('') : '<div class="empty-state">暂无消息</div>'}</div>`
 }
 
 function service() {
   return nav('客服咨询', true) + `<div class="chat">
     <div class="chat-tip">萝卜家具顾问 · 通常几分钟内回复</div>
-    <div class="chat-list">${state.service.length ? state.service.map(m => m.code ? `<div class="bubble bot chat-product" data-act="detail" data-code="${m.code}"><b>${esc(m.text)}</b><span>${findProduct(m.code).code}${findProduct(m.code).name} · ¥${findProduct(m.code).price} · 查看详情 ›</span></div>` : `<div class="bubble ${m.from}">${esc(m.text)}</div>`).join('') : '<div class="bubble bot">你好，我是萝卜BBS 家具顾问，想了解哪款家具呢？</div>'}</div>
-    <div class="quick">${['这款桌子是什么木材？','多久可以发货？','可以定制尺寸吗？'].map(q => `<span data-act="quickAsk" data-q="${q}">${q}</span>`).join('')}</div>
+    <div class="chat-list">${state.service.length ? state.service.map(m => m.code ? `<div class="bubble bot chat-product" data-act="detail" data-code="${esc(m.code)}"><b>${esc(m.text)}</b><span>${esc(findProduct(m.code).code)}${esc(findProduct(m.code).name)} · ¥${findProduct(m.code).price} · 查看详情 ›</span></div>` : `<div class="bubble ${esc(m.from)}">${esc(m.text)}</div>`).join('') : `<div class="bubble bot">${esc(state.config && state.config.customerServiceGreeting ? state.config.customerServiceGreeting : '你好，我是萝卜BBS 家具顾问，想了解哪款家具呢？')}</div>`}</div>
+    <div class="quick">${['这款桌子是什么木材？','多久可以发货？','可以定制尺寸吗？'].map(q => `<span data-act="quickAsk" data-q="${esc(q)}">${esc(q)}</span>`).join('')}</div>
     <div class="chat-input"><input id="chatText" placeholder="输入你的问题" /><span data-act="sendChat">发送</span></div>
     <div class="service-foot"><span data-act="rateService">${state.serviceRating ? `本次服务已评价 ${state.serviceRating} 星` : '评价本次服务'}</span></div>
   </div>`
@@ -342,14 +349,14 @@ function searchPage() {
     : products.map(productCard).join('')
   return nav('搜索', true) + `<div class="search"><span>⌕</span><input id="globalSearch" value="${esc(q)}" placeholder="搜索商品 / 案例 / 话题" /></div>
     ${q ? `<div class="search-tabs">${tabs.map(t => `<span class="${state.searchTab === t[0] ? 'on' : ''}" data-act="searchTab" data-name="${t[0]}">${t[1]}</span>`).join('')}</div><div class="${state.searchTab === 'product' ? 'products' : 'search-list'}">${list || '<div class="empty-state">没有找到相关内容</div>'}</div>`
-    : `<div class="search-panel"><div class="sp-title">热门搜索</div><div class="hot-words">${['橡木长桌','北美胡桃','圆桌','白橡木','侘寂风','餐边柜'].map(w => `<span data-act="hotWord" data-name="${w}">${w}</span>`).join('')}</div>
+    : `<div class="search-panel"><div class="sp-title">热门搜索</div><div class="hot-words">${String(state.config && state.config.hotSearchWords ? state.config.hotSearchWords : '沙发,床垫,衣柜,餐桌,书桌').split(',').filter(Boolean).map(w => `<span data-act="hotWord" data-name="${esc(w)}">${esc(w)}</span>`).join('')}</div>
       <div class="sp-title">搜索历史</div>${state.searchHistory.length ? state.searchHistory.map(h => `<div class="search-row" data-act="hotWord" data-name="${esc(h)}"><b>${esc(h)}</b><span>›</span></div>`).join('') : '<div class="muted" style="padding:20px 0">暂无历史</div>'}
       ${state.searchHistory.length ? '<div class="link" data-act="clearHistory">清空历史</div>' : ''}</div>`}`
 }
 
 function footprints() {
   const items = state.footprints.map(findProduct).filter(Boolean)
-  return nav('我的足迹', true) + `<div style="padding:12px">${items.length ? items.map(p => `<div class="cart-item"><img src="${A}${p.img}" /><div class="info"><div class="nm" data-act="detail" data-code="${p.code}">${p.code}${p.name} · ¥${p.price}</div><div class="pr"><span data-act="delFoot" data-code="${p.code}" style="color:#B25C4A">移除</span></div></div></div>`).join('') + '<div class="link" data-act="clearFoot">清空足迹</div>' : '<div class="empty-state">还没有浏览记录<br/><span class="link" data-act="goCategory">去逛逛 ›</span></div>'}</div>`
+  return nav('我的足迹', true) + `<div style="padding:12px">${items.length ? items.map(p => `<div class="cart-item"><img src="${A}${esc(p.img)}" /><div class="info"><div class="nm" data-act="detail" data-code="${esc(p.code)}">${esc(p.code)}${esc(p.name)} · ¥${p.price}</div><div class="pr"><span data-act="delFoot" data-code="${esc(p.code)}" style="color:#B25C4A">移除</span></div></div></div>`).join('') + '<div class="link" data-act="clearFoot">清空足迹</div>' : '<div class="empty-state">还没有浏览记录<br/><span class="link" data-act="goCategory">去逛逛 ›</span></div>'}</div>`
 }
 
 const VIEWS = {
@@ -383,6 +390,7 @@ screen.addEventListener('click', e => {
   const prevPage = state.page
   const act = el.dataset.act, name = el.dataset.name
   switch (act) {
+    case 'retryBootstrap': bootstrap(); break
     case 'goCategory':
       if (name === 'material') { state.page = 'material' }
       else { state.page = 'category'; state.type = name || 'desk'; state.chip = PRODUCTS[state.type][0].chip; state.keyword = ''; state.sort = 'default'; state.materialFilter = '全部材质'; state.priceFilter = 'all' }
@@ -562,21 +570,34 @@ screen.addEventListener('click', e => {
       })
       break
     }
-    case 'clearCart': state.cart = {}; gw('clearCart'); toast('购物车已清空'); render(); break
+    case 'clearCart':
+      once('clearCart', () => gw('clearCart')).then(r => {
+        if (r === BUSY) return
+        state.cart = {}; toast('购物车已清空'); render()
+      })
+      break
     case 'submitCart': {
       const items = Object.values(state.cart)
       if (!items.length) { toast('购物车为空'); break }
       const text = `询价 ${items.length} 款家具，合计 ¥ ${items.reduce((s,i) => s + i.qty*i.p.price, 0)}`
-      gw('addInquiry', text, 'cart').then(() => gw('cart').then(list => { if (list) syncCart(list) }))
-      state.inquiries.unshift(text)
-      state.cart = {}; toast('询价已提交，客服会尽快联系您'); render(); break
+      once('submitCart', () => gw('addInquiry', text, 'cart')).then(async r => {
+        if (r === BUSY) return
+        state.inquiries.unshift(text)
+        const list = await gw('cart')
+        if (list) syncCart(list)
+        toast('询价已提交，客服会尽快联系您'); render()
+      })
+      break
     }
     case 'inquire': {
       const p = findProduct(state.detail)
       const text = `咨询 ${p.code}${p.name}`
-      gw('addInquiry', text, 'product')
-      state.inquiries.unshift(text)
-      toast('询价已提交'); break
+      once('inquire', () => gw('addInquiry', text, 'product')).then(r => {
+        if (r === BUSY) return
+        state.inquiries.unshift(text)
+        toast('询价已提交'); render()
+      })
+      break
     }
     case 'reserve': state.modal = { type: 'reserve' }; render(); break
     case 'reserveSubmit': {
@@ -586,20 +607,33 @@ screen.addEventListener('click', e => {
       if (!n || !t) { toast('请填写称呼和时间'); break }
       if (ph && !/^1\d{10}$/.test(ph)) { toast('手机号格式不正确'); break }
       const text = `预约量尺：${n}${ph ? ' · ' + ph : ''} · ${t}`
-      gw('addInquiry', text, 'reserve')
-      state.inquiries.unshift(text)
-      state.modal = null; toast('预约成功'); render(); break
+      once('reserve', () => gw('addInquiry', text, 'reserve')).then(r => {
+        if (r === BUSY) return
+        state.inquiries.unshift(text)
+        state.modal = null; toast('预约成功'); render()
+      })
+      break
     }
     case 'settings': state.modal = { type: 'settings' }; render(); break
     case 'toggleNotify': state.notify = !state.notify; render(); break
     case 'clearData':
       if (!window.confirm('确认清空当前客户的购物车、收藏、地址、消息等数据？')) break
-      gw('clearPersonalData')
-      state.cart = {}; state.favorites = []; state.inquiries = []; state.inquiryRows = []
-      state.addresses = []; state.messages = []; state.service = []; state.comments = {}
-      state.reviews = {}; state.footprints = []; state.searchHistory = []
-      state.serviceRating = 0
-      state.modal = null; toast('已清空'); render(); break
+      once('clearData', () => gw('clearPersonalData')).then(r => {
+        if (r === BUSY) return
+        state.cart = {}; state.favorites = []; state.inquiries = []; state.inquiryRows = []
+        state.addresses = []; state.messages = []; state.service = []; state.comments = {}
+        state.reviews = {}; state.footprints = []; state.searchHistory = []
+        state.serviceRating = 0
+        state.modal = null; toast('已清空'); render()
+      })
+      break
+    case 'logout':
+      once('logout', () => gw('logout', 'customer')).then(r => {
+        if (r === BUSY) return
+        state.logged = false; state.user = null; state.nickname = '萝卜用户'
+        state.modal = null; toast('已退出登录'); render()
+      })
+      break
     case 'about': state.modal = { type: 'about' }; render(); break
     case 'login': state.page = 'login'; render(); break
     case 'getCode': {
@@ -613,10 +647,10 @@ screen.addEventListener('click', e => {
       const phone = (document.getElementById('phone').value || '').trim()
       const code = (document.getElementById('smsCode').value || '').trim()
       if (!/^1\d{10}$/.test(phone)) { toast('请输入正确手机号'); break }
-      if (!/^\d{4}$/.test(code)) { toast('请输入 4 位验证码'); break }
+      if (!/^\d{6}$/.test(code)) { toast('请输入 6 位验证码'); break }
       if (!state.agree) { toast('请先同意协议'); break }
-      gw('loginBySms', phone, code, state.nickname).then(u => {
-        if (!u) return
+      once('login', () => gw('loginBySms', phone, code, state.nickname)).then(u => {
+        if (u === BUSY || !u) return
         state.logged = true; state.user = u; state.nickname = u.name || state.nickname
         state.page = 'mine'; toast('登录成功'); render()
       })
@@ -667,7 +701,8 @@ screen.addEventListener('click', e => {
         couponId: state.usedCoupon, usePoints: state.usePoints
       }
       if (!window.LBGateway) { toast('服务端未连接'); break }
-      LBGateway.submitOrder(order).then(async saved => {
+      once('submitOrder', () => LBGateway.submitOrder(order)).then(async saved => {
+        if (saved === BUSY || !saved) return
         state.cart = {}; state.page = 'orders'
         state.usedCoupon = null; state.usePoints = false
         try {
@@ -754,9 +789,10 @@ screen.addEventListener('click', e => {
       })
       break
     case 'clearMessages':
-      gw('clearMessages').then(r => {
-        if (!r) return
-        gw('messages').then(list => { if (list) { state.messages = list; render() } })
+      once('clearMessages', () => gw('clearMessages')).then(async r => {
+        if (r === BUSY || !r) return
+        const list = await gw('messages')
+        if (list) { state.messages = list; render() }
         toast('已清空')
       })
       break
@@ -835,6 +871,8 @@ async function bootstrap() {
   if (!window.LBGateway) return render()
   try {
     const snap = await LBGateway.bootstrap()
+    state.logged = !!(window.LBGateway.getToken && window.LBGateway.getToken('customer'))
+    state.config = snap.config || {}
     state.orders = snap.orders
     state.messages = snap.messages
     if (snap.products && snap.products.length) {
@@ -871,8 +909,9 @@ async function bootstrap() {
     persist()
     render()
   } catch (e) {
-    console.warn('[gateway] 服务端不可用，降级到本地数据', e)
-    render()
+    console.warn('[gateway] 服务端不可用', e)
+    state.online = false
+    screen.innerHTML = '<div class="empty-state" style="padding:60px 20px;text-align:center">服务暂时不可用<br/><span class="link" data-act="retryBootstrap">重新连接</span></div>'
   }
 }
 bootstrap()

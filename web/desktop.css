@@ -9,6 +9,12 @@
 .desktop-notice { max-width:1280px; margin:16px auto 0; padding:10px 14px; border-radius:10px; background:#F6F2E9; color:var(--muted); font-size:13px; }
 .desktop-notice--error { background:#FCEDE8; color:#A14E3B; }
 .desktop-notice button { margin-left:12px; border:1px solid currentColor; background:transparent; color:inherit; border-radius:14px; padding:4px 12px; cursor:pointer; }
+.ui-modal-mask { position:fixed; inset:0; z-index:200; display:flex; align-items:center; justify-content:center; background:rgba(30,25,20,.45); }
+.ui-modal { width:min(460px,90vw); background:#fff; border-radius:14px; padding:20px; box-shadow:0 16px 40px rgba(0,0,0,.18); }
+.ui-modal h3 { font-size:16px; margin:0 0 12px; }
+.ui-modal .body input,.ui-modal .body textarea { width:100%; border:1px solid var(--line); border-radius:8px; padding:10px; font-size:13px; box-sizing:border-box; }
+.ui-modal .actions { display:flex; justify-content:flex-end; gap:8px; margin-top:14px; }
+.ui-modal .actions button { border:1px solid var(--line); background:#fff; border-radius:8px; padding:7px 14px; cursor:pointer; }
 .scene-hero { min-height:460px; display:grid; grid-template-columns:1fr 1.05fr; gap:48px; align-items:center; }
 .scene-hero h1 { font-size:52px; line-height:1.25; letter-spacing:2px; margin:12px 0 18px; }
 .scene-hero p { color:var(--muted); line-height:1.9; margin-bottom:28px; max-width:440px; }

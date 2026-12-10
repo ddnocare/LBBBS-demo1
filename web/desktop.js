@@ -9,11 +9,11 @@
     filter: { keyword: '', category: '', material: '全部材质', price: 'all', sort: 'default' },
     orderFilter: 'ALL', pay: 'wechat', usePoints: false, couponId: null, remark: '',
     addressId: null, smsCode: null, loading: true, loadError: null,
-    form: {}
+    form: {}, pending: {}, logged: false
   }
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
   const icon = name => window.LBIcon ? window.LBIcon(name) : ''
-  const asset = p => p && String(p).charAt(0) === '/' ? p : '../' + p
+  const asset = p => esc(p && String(p).charAt(0) === '/' ? p : '../' + p)
 
   function toast(message) {
     let t = document.getElementById('desktop-toast')
@@ -22,6 +22,28 @@
     t.className = 'show'
     clearTimeout(state._toastT)
     state._toastT = setTimeout(() => { t.className = '' }, 2400)
+  }
+
+  const BUSY = Symbol('busy')
+  async function once(key, fn) {
+    if (state.pending[key]) { toast('正在处理，请稍候'); return BUSY }
+    state.pending[key] = true
+    try { return await fn() } finally { state.pending[key] = false }
+  }
+
+  function askText(title, defaultValue, multiline) {
+    return new Promise(resolve => {
+      const mask = document.createElement('div')
+      mask.className = 'ui-modal-mask'
+      mask.innerHTML = `<div class="ui-modal"><h3>${esc(title)}</h3><div class="body">${multiline
+        ? `<textarea rows="4">${esc(defaultValue || '')}</textarea>`
+        : `<input value="${esc(defaultValue || '')}" />`}</div><div class="actions"><button data-act="ask-cancel" data-v="cancel">取消</button><button data-act="ask-ok" class="ui-btn ui-btn--primary" data-v="ok">确定</button></div></div>`
+      document.body.appendChild(mask)
+      const field = mask.querySelector('textarea,input')
+      field.focus()
+      const done = value => { mask.remove(); resolve(value || null) }
+      mask.querySelectorAll('[data-v]').forEach(btn => btn.onclick = () => done(btn.dataset.v === 'ok' ? field.value.trim() : null))
+    })
   }
 
   function statusPill(status) {
@@ -33,7 +55,7 @@
 
   function header() {
     return `<header class="site-header">
-      <div class="brand" data-page="home">萝卜BBS</div>
+      <div class="brand" data-page="home">${esc(state.config && state.config.mallName ? state.config.mallName : '萝卜BBS')}</div>
       <nav>
         <button data-page="home">首页</button>
         <button data-page="category">家具</button>
@@ -90,7 +112,7 @@
     return `<section class="desktop-section">
       <div class="filter-bar">
         <input data-act="filter-keyword" placeholder="搜索商品名称 / 编号" value="${esc(state.filter.keyword)}" />
-        <select data-act="filter-category"><option value="">全部分类</option>${state.categories.map(c => `<option value="${c.code}">${esc(c.name)}</option>`).join('')}</select>
+        <select data-act="filter-category"><option value="">全部分类</option>${state.categories.map(c => `<option value="${esc(c.code)}">${esc(c.name)}</option>`).join('')}</select>
         <select data-act="filter-material"><option>全部材质</option>${['白橡木','北美胡桃','缅甸柚木'].map(m => `<option ${state.filter.material === m ? 'selected' : ''}>${m}</option>`).join('')}</select>
         <select data-act="filter-price"><option value="all">全部价格</option><option value="low">2000 以下</option><option value="mid">2000-5000</option><option value="high">5000 以上</option></select>
         <select data-act="filter-sort"><option value="default">默认排序</option><option value="price">价格从低到高</option><option value="sales">销量优先</option></select>
@@ -117,7 +139,7 @@
       <div><span class="eyebrow">REAL SPACE</span><h1>${esc(c.title)}</h1><p>${esc(c.body || c.desc || '')}</p>
       <p class="detail-meta">${esc(extra.place || c.place || '')} · ${esc(extra.material || c.material || '')}</p>
       <div class="detail-actions">
-        <button class="ui-btn ui-btn--primary" data-act="case-inquiry" data-id="${c.id}">咨询同款</button>
+        <button class="ui-btn ui-btn--primary" data-act="case-inquiry" data-id="${esc(c.id)}">咨询同款</button>
         ${extra.product || c.product ? `<button class="ui-btn ui-btn--ghost" data-page="detail" data-code="${esc(extra.product || c.product)}">查看家具</button>` : ''}
       </div></div>
     </section>`
@@ -140,12 +162,12 @@
     <section class="desktop-section post-body">
       <p>${esc(p.body || '')}</p>
       <div class="detail-actions">
-        <button class="ui-btn ui-btn--ghost" data-act="like-post" data-id="${p.id}">点赞 ${p.likes || 0}</button>
+        <button class="ui-btn ui-btn--ghost" data-act="like-post" data-id="${esc(p.id)}">点赞 ${p.likes || 0}</button>
         <button class="ui-btn ui-btn--primary" data-act="focus-comment">写回复</button>
       </div>
       <div class="comment-list">${(state.comments || []).map(c => `<div class="comment-row"><b>${esc(c.author_name || c.author || '用户')}</b><p>${esc(c.body)}</p></div>`).join('') || '<p class="muted">还没有回复，来写第一条。</p>'}</div>
       <textarea data-act="comment-input" placeholder="写下你的回复"></textarea>
-      <button class="ui-btn ui-btn--primary" data-act="submit-comment" data-id="${p.id}">发布回复</button>
+      <button class="ui-btn ui-btn--primary" data-act="submit-comment" data-id="${esc(p.id)}">发布回复</button>
     </section>`
   }
 
@@ -285,16 +307,16 @@
 
   views.messages = function () {
     return `<section class="desktop-section"><div class="section-title"><h2>消息中心</h2><div><button class="ui-btn ui-btn--ghost" data-act="read-all">全部已读</button><button class="ui-btn ui-btn--ghost" data-act="clear-messages">清空</button></div></div>
-      ${state.messages.map(m => `<div class="message-row ${m.read ? '' : 'unread'}"><div><b>${esc(m.title)}</b><p>${esc(m.body)}</p><span>${esc(m.time)}</span></div><button class="ui-btn ui-btn--ghost" data-act="read-message" data-id="${m.id}">标记已读</button></div>`).join('') || '<div class="empty-panel">暂无消息。</div>'}
+      ${state.messages.map(m => `<div class="message-row ${m.read ? '' : 'unread'}"><div><b>${esc(m.title)}</b><p>${esc(m.body)}</p><span>${esc(m.time)}</span></div><button class="ui-btn ui-btn--ghost" data-act="read-message" data-id="${esc(m.id)}">标记已读</button></div>`).join('') || '<div class="empty-panel">暂无消息。</div>'}
     </section>`
   }
 
   views.addresses = function () {
     return `<section class="desktop-section"><div class="section-title"><h2>地址管理</h2><span>${state.addresses.length} 个</span></div>
       ${state.addresses.map(a => `<div class="cart-row"><b>${esc(a.name)} ${esc(a.phone)}</b><span>${esc(a.detail)}</span>${a.def ? statusPill('默认') : ''}
-        <button class="ui-btn ui-btn--ghost" data-act="set-default-address" data-id="${a.id}">设为默认</button>
-        <button class="ui-btn ui-btn--ghost" data-act="edit-address" data-id="${a.id}">编辑</button>
-        <button class="ui-btn ui-btn--danger" data-act="delete-address" data-id="${a.id}">删除</button></div>`).join('')}
+        <button class="ui-btn ui-btn--ghost" data-act="set-default-address" data-id="${esc(a.id)}">设为默认</button>
+        <button class="ui-btn ui-btn--ghost" data-act="edit-address" data-id="${esc(a.id)}">编辑</button>
+        <button class="ui-btn ui-btn--danger" data-act="delete-address" data-id="${esc(a.id)}">删除</button></div>`).join('')}
       <div class="address-form"><h3>新增 / 编辑地址</h3>
         <input data-act="address-name" placeholder="收货人" />
         <input data-act="address-phone" placeholder="手机号" />
@@ -324,6 +346,7 @@
         <input data-act="login-code" placeholder="验证码" />
         <button class="ui-btn ui-btn--ghost" data-act="get-code">获取验证码</button>
         <button class="ui-btn ui-btn--primary" data-act="login-sms">短信登录</button>
+        ${state.logged ? '<button class="ui-btn ui-btn--danger" data-act="logout-customer">退出登录</button>' : ''}
       </div>
       <div class="filters">
         <button class="ui-btn ui-btn--ghost" data-page="orders">订单</button>
@@ -351,7 +374,7 @@
 
   views.inquiries = function () {
     return `<section class="desktop-section"><div class="section-title"><h2>我的询价</h2><span>${state.inquiries.length} 条</span></div>
-      ${state.inquiries.map(i => `<div class="message-row"><div><b>${esc(i.title || i.text)}</b><p>${esc(i.desc || i.reply || '待回复')}</p></div><button class="ui-btn ui-btn--danger" data-act="remove-inquiry" data-id="${i.id}">删除</button></div>`).join('') || '<div class="empty-panel">暂无询价。</div>'}
+      ${state.inquiries.map(i => `<div class="message-row"><div><b>${esc(i.title || i.text)}</b><p>${esc(i.desc || i.reply || '待回复')}</p></div><button class="ui-btn ui-btn--danger" data-act="remove-inquiry" data-id="${esc(i.id)}">删除</button></div>`).join('') || '<div class="empty-panel">暂无询价。</div>'}
     </section>`
   }
 
@@ -372,7 +395,7 @@
     </article>`
   }
   function postCard(p) {
-    return `<article class="feed-card" data-page="post" data-id="${p.id}">
+    return `<article class="feed-card" data-page="post" data-id="${esc(p.id)}">
       <img src="../assets/case${(p.id % 6) + 1}.jpg" alt="${esc(p.title)}" />
       <div class="feed-body"><span class="ui-pill">${esc(p.cat)}</span><h3>${esc(p.title)}</h3><p>${esc(String(p.body || '').slice(0, 50))}…</p>
       <div class="feed-meta">${esc(p.author || p.author_name)} · ${p.likes || 0} 赞 · ${p.comment_count || 0} 回复</div></div>
@@ -452,6 +475,7 @@
     state.loadError = null
     try {
       const snap = await G.bootstrap()
+      state.config = snap.config || {}
       Object.assign(state, {
         products: snap.products || [], orders: snap.orders || [], messages: snap.messages || [],
         wallet: snap.wallet || null, favorites: snap.favorites || [], cart: snap.cart || [],
@@ -501,6 +525,7 @@
   async function handleAction(act, d) {
     try {
       if (act === 'retry-load') return reload()
+      if (act === 'ask-cancel' || act === 'ask-ok') return
       if (act === 'open-cart') return openCartDrawer()
       if (act === 'close-drawer') {
         const el = document.querySelector('.desktop-drawer')
@@ -515,13 +540,13 @@
         toast('收藏状态已更新'); return reload()
       }
       if (act === 'inquiry') {
-        const text = window.prompt('咨询内容', '这款家具支持定制吗？')
+        const text = await askText('咨询内容', '这款家具支持定制吗？')
         if (!text) return
         await G.addInquiry(text, 'product'); toast('询价已提交'); state.form.inquiryText = text; return reload()
       }
       if (act === 'case-inquiry') {
         const c = state.cases.find(x => String(x.id) === String(d.id)) || {}
-        const text = window.prompt('咨询同款案例', `咨询同款：${c.title || ''}`)
+        const text = await askText('咨询同款案例', `咨询同款：${c.title || ''}`)
         if (!text) return
         await G.addInquiry(text, 'case'); toast('咨询已提交'); return reload()
       }
@@ -545,8 +570,9 @@
         return render()
       }
       if (act === 'new-post') {
-        const title = window.prompt('话题标题')
-        const body = window.prompt('话题内容')
+        const title = await askText('话题标题', '')
+        if (!title) return
+        const body = await askText('话题内容', '', true)
         if (!title || !body) return
         await G.createPost({ cat: '选购经验', title, body }); toast('话题已发布'); await refreshData(); return go('community')
       }
@@ -569,13 +595,15 @@
       if (act === 'remove-favorite') { await G.removeFavorite(d.code); toast('已取消收藏'); return reload() }
       if (act === 'submit-order') {
         if (!state.addressId) return go('addresses')
+        if (!state.cart.length) return toast('购物车为空')
         const payload = {
           items: state.cart.map(i => ({ p: i.product, qty: i.qty, color: i.color })),
           address: state.addresses.find(a => String(a.id) === String(state.addressId)),
           pay: state.pay, remark: state.form['order-remark'] || '',
           couponId: state.couponId, usePoints: state.usePoints
         }
-        const saved = await G.submitOrder(payload)
+        const saved = await once('submitOrder', () => G.submitOrder(payload))
+        if (saved === BUSY) return
         await G.clearCart()
         state.couponId = null; state.usePoints = false
         toast(`订单 ${saved.no} 已创建，请完成支付`)
@@ -583,8 +611,11 @@
       }
       if (act === 'order-filter') { state.orderFilter = d.status; return render() }
       if (act === 'pay-order') {
-        const p = await G.ensurePayment(d.no)
-        await G.pay(p.paymentId)
+        const result = await once('pay:' + d.no, async () => {
+          const p = await G.ensurePayment(d.no)
+          return G.pay(p.paymentId)
+        })
+        if (result === BUSY) return
         toast('支付成功'); await refreshData(); return go('order', { no: d.no })
       }
       if (act === 'advance-order') { await G.advanceOrder(d.no, '已完成'); toast('订单已完成'); return reload() }
@@ -630,9 +661,18 @@
       }
       if (act === 'login-sms') {
         const code = state.form['login-code']
-        if (!/^\d{4}$/.test(code || '')) return toast('请输入 4 位验证码')
-        await G.loginBySms(state.form['login-phone'], code, state.form['profile-name'] || '萝卜用户')
+        if (!/^\d{6}$/.test(code || '')) return toast('请输入 6 位验证码')
+        const result = await once('login', () => G.loginBySms(state.form['login-phone'], code, state.form['profile-name'] || '萝卜用户'))
+        if (result === BUSY) return
+        state.logged = true
         toast('登录成功'); return reload()
+      }
+      if (act === 'logout-customer') {
+        const result = await once('logout', () => G.logout('customer'))
+        if (result === BUSY) return
+        state.logged = false
+        state.form.profileName = '访客客户'
+        toast('已退出登录'); return reload()
       }
       if (act === 'save-profile') {
         const name = state.form['profile-name']
@@ -684,6 +724,7 @@
   }
 
   async function bootstrap() {
+    state.logged = !!(G.getToken && G.getToken('customer'))
     await refreshData()
     bind()
     render()

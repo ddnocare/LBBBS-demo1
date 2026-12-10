@@ -1,4 +1,5 @@
 const api = require('../../utils/api.js')
+const CFG = require('../../utils/config.js')
 
 function mapMessages(d) {
   if (!d) return []
@@ -10,10 +11,14 @@ function mapMessages(d) {
 }
 
 Page({
-  data: { messages: [], rating: 0, rated: false, sessionId: null, status: 'OPEN' },
+  data: {
+    messages: [], rating: 0, rated: false, sessionId: null, status: 'OPEN',
+    greeting: CFG.get('customerServiceGreeting', '你好，我是萝卜BBS 家具顾问，想了解哪款家具呢？')
+  },
   onShow() { this.load() },
   load() {
     const that = this
+    this.setData({ uiStatus: 'loading', uiText: '' })
     api.ensureCustomer().then(() => api.chatMessages()).then(d => {
       that.setData({
         messages: mapMessages(d),
@@ -22,7 +27,8 @@ Page({
         rating: d.rating || 0,
         rated: !!d.rating
       })
-    }).catch(e => wx.showToast({ title: e.message, icon: 'none' }))
+      that.setData({ uiStatus: 'ready', uiText: '' })
+    }).catch(e => this.setData({ uiStatus: 'error', uiText: e.message || '会话加载失败' }))
   },
   noop() {},
   onInput(e) { this.text = e.detail.value },

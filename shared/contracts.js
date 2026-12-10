@@ -105,7 +105,7 @@
     if (current === ORDER_STATUS.UNPAID) return ORDER_STATUS.PENDING  // 支付回调
     if (current === ORDER_STATUS.PENDING) return ORDER_STATUS.SHIPPED // 商家发货
     if (current === ORDER_STATUS.SHIPPED) return ORDER_STATUS.DONE    // 确认收货
-    if (current === ORDER_STATUS.AFTER_SALE) return ORDER_STATUS.DONE
+    // 售后中的订单不再通过普通流转重新完成，避免退款后重复发积分
     return null
   }
 
@@ -119,10 +119,12 @@
     return r
   }
 
-  function calcTotals(items, couponValue, usePoints, points) {
+  function calcTotals(items, couponValue, usePoints, points, rules) {
     const subtotal = items.reduce((s, i) => s + normalizeOrderItem(i).qty * normalizeOrderItem(i).price, 0)
     const couponOff = couponValue || 0
-    const pointsOff = usePoints ? Math.min(Math.floor((points || 0) / 100) * 10, Math.max(0, subtotal - couponOff)) : 0
+    const useDivisor = Number(rules && rules.useDivisor) || 10
+    const step = Number(rules && rules.step) || 100
+    const pointsOff = usePoints ? Math.min(Math.floor((points || 0) / step) * (step / useDivisor), Math.max(0, subtotal - couponOff)) : 0
     const discount = couponOff + pointsOff
     return { subtotal, discount, total: Math.max(0, subtotal - discount) }
   }

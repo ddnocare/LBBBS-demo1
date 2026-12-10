@@ -1,0 +1,23 @@
+{
+  "name": "luobo-bbs-miniprogram",
+  "version": "1.2.0",
+  "private": true,
+  "description": "萝卜BBS 家具小程序三端演示项目（小程序 + Web 预览 + Node 服务端）",
+  "scripts": {
+    "start": "node --experimental-sqlite server/index.js",
+    "dev": "node --experimental-sqlite server/index.js",
+    "test": "node --test server/tests/*.test.js web/tests/*.test.js",
+    "test:security": "node --test server/tests/security.test.js",
+    "backup": "node --experimental-sqlite server/backup-cli.js create",
+    "restore": "node --experimental-sqlite server/backup-cli.js restore",
+    "backup:verify": "node --experimental-sqlite server/backup-cli.js verify",
+    "backup:drill": "node --experimental-sqlite server/backup-cli.js drill",
+    "e2e": "node server/tests/e2e-demo.js"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "devDependencies": {
+    "jsdom": "^26.1.0"
+  }
+}

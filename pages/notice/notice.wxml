@@ -1,6 +1,7 @@
 <view class="page">
   <view class="nav"><view class="back" bindtap="back">‹</view><view class="nav-title">{{current ? '公告详情' : '公告列表'}}</view></view>
-  <block wx:if="{{current}}">
+  <view class="state error" wx:if="{{uiStatus === 'error'}}">{{uiText}}<text class="retry" bindtap="load">重试</text></view>
+  <block wx:if="{{current && uiStatus !== 'error'}}">
     <view class="detail"><view class="eyebrow">NOTICE</view><view class="title">{{current.title}}</view><view class="body">{{current.body}}</view></view>
   </block>
   <block wx:else>

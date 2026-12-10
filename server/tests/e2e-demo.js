@@ -1,4 +1,6 @@
-const BASE = 'http://127.0.0.1:9124'
+const BASE = process.env.LB_E2E_BASE || process.env.LB_API_BASE || 'http://127.0.0.1:9124'
+const DEMO_PHONE = process.env.LB_DEMO_MERCHANT_PHONE || '13800000000'
+const DEMO_PASSWORD = process.env.LB_DEMO_MERCHANT_PASSWORD || '123456'
 async function api(method, path, body, token) {
   const headers = { 'Content-Type': 'application/json' }
   if (token) headers.Authorization = 'Bearer ' + token
@@ -12,7 +14,7 @@ async function main() {
   console.log('=== 萝卜BBS 三端演示链路 ===\n')
 
   const customer = await api('POST', '/api/auth/customer', { openid: 'demo-customer', name: '演示客户' })
-  const merchant = await api('POST', '/api/auth/merchant', { phone: '13800000000', password: '123456' })
+  const merchant = await api('POST', '/api/auth/merchant', { phone: DEMO_PHONE, password: DEMO_PASSWORD })
   console.log('1. 客户微信授权 + 商家账号登录 ... OK')
   console.log(`   客户 role=${customer.role}, 商家 role=${merchant.role}\n`)
 

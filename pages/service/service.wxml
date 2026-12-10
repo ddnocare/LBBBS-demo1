@@ -1,8 +1,9 @@
 <view class="page">
   <view class="nav"><view class="back" bindtap="back">‹</view>客服咨询</view>
-  <scroll-view class="chat-list" scroll-y scroll-into-view="{{'msg' + (messages.length - 1)}}">
+  <view class="state error" wx:if="{{uiStatus === 'error'}}">{{uiText}}<text class="retry" bindtap="load">重试</text></view>
+  <scroll-view class="chat-list" scroll-y scroll-into-view="{{'msg' + (messages.length - 1)}}" wx:if="{{uiStatus !== 'error'}}">
     <view class="tip">萝卜家具顾问 · 通常几分钟内回复</view>
-    <view class="bubble bot" wx:if="{{!messages.length}}">你好，我是萝卜BBS 家具顾问，想了解哪款家具呢？</view>
+    <view class="bubble bot" wx:if="{{!messages.length}}">{{greeting}}</view>
     <block wx:for="{{messages}}" wx:key="index">
       <view class="bubble {{item.from}}" wx:if="{{!item.code}}" id="{{'msg' + index}}">{{item.text}}</view>
       <view class="bubble bot product" wx:else id="{{'msg' + index}}" data-code="{{item.code}}" bindtap="goDetail"><view>{{item.text}}</view><view class="pn">查看推荐商品 ›</view></view>

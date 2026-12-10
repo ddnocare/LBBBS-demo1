@@ -23,9 +23,14 @@ function setToken(t, role) {
   setRole(r)
 }
 function clearToken(role) { wx.removeStorageSync(tokenKey(role || getRole())) }
-function logout(role) {
-  clearToken(role || getRole())
-  if (role === 'merchant') setRole('customer')
+async function logout(role) {
+  const r = role || getRole()
+  const token = getToken(r)
+  if (token) {
+    try { await requestWithRole(r, 'POST', '/api/logout', {}) } catch (e) {}
+  }
+  clearToken(r)
+  if (r === 'merchant') setRole('customer')
 }
 
 function requestWithRole(role, method, path, body) {
@@ -106,6 +111,7 @@ function products(filter) { return request('GET', '/api/products' + qs(filter)).
 function filters(type) { return request('GET', '/api/filters' + qs({ type })) }
 function product(code) { return request('GET', '/api/products/' + encodeURIComponent(code)) }
 function content(kind) { return request('GET', '/api/content/' + kind).then(d => d.list) }
+function config() { return request('GET', '/api/config') }
 function reviews(code) { return request('GET', '/api/reviews' + qs({ code })).then(d => d.list) }
 function addReview(input) { return requestWithRole('customer', 'POST', '/api/reviews', input) }
 
@@ -180,7 +186,7 @@ module.exports = {
   categories, saveCategory, setCategoryStatus, adminProducts, saveProduct, setProductStatus,
   adminReviews, setReviewStatus, afterSales, updateAfterSale, issuedCoupons, issueCoupon, setCouponStatus,
   pointsRules, savePointsRules,
-  products, filters, product, content, reviews, addReview,
+  products, filters, product, content, config, reviews, addReview,
   addresses, saveAddress, removeAddress, setDefaultAddress,
   favorites, addFavorite, removeFavorite,
   footprints, addFootprint, removeFootprint, clearFootprints,

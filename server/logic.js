@@ -1,3 +1,4 @@
+const crypto = require('node:crypto')
 const C = require('../shared/contracts.js')
 const D = require('./db.js')
 const config = require('./config.js')
@@ -6,6 +7,7 @@ const Redis = require('./redis.js')
 const ROLE = C.ROLE
 const now = () => new Date().toISOString()
 const round2 = n => Math.round(Number(n) * 100) / 100
+const smsHash = (phone, code) => crypto.createHmac('sha256', config.paySecret).update(phone + ':' + code).digest('hex')
 
 function assertRole(ctx, required) {
   if (!ctx || (ctx.role !== required && ctx.role !== ROLE.ADMIN)) throw C.error('auth.deny.role')
@@ -271,6 +273,13 @@ function settleBenefits(accountId, subtotal, couponId, usePoints) {
     if (coupon.status !== 'UNUSED') throw C.error('coupon.used')
     if (coupon.expires_at && new Date(coupon.expires_at).getTime() <= Date.now()) throw C.error('coupon.expired')
     if (Number(subtotal) < Number(coupon.threshold)) throw C.error('coupon.threshold')
+    if (coupon.account_id === 'ALL') {
+      const reused = D.get('SELECT no FROM orders WHERE customer_id=? AND coupon_id=? LIMIT 1', id, coupon.id)
+      if (reused) throw C.error('coupon.used')
+      result.couponShared = true
+    } else {
+      result.couponShared = false
+    }
     result.couponId = coupon.id
     result.couponName = coupon.name
     result.couponDiscount = round2(coupon.value)
@@ -287,11 +296,18 @@ function settleBenefits(accountId, subtotal, couponId, usePoints) {
 function applyBenefits(accountId, orderNo, benefits) {
   const id = String(accountId)
   if (benefits.couponId) {
-    D.run("UPDATE coupons SET status='USED',used_order_no=? WHERE id=? AND account_id IN (?, 'ALL')", orderNo, benefits.couponId, id)
+    if (benefits.couponShared) {
+      // 共享券保持 UNUSED；复用校验已在事务内的 settleBenefits 完成
+      D.run("UPDATE coupons SET used_order_no=? WHERE id=? AND account_id='ALL'", orderNo, benefits.couponId)
+    } else {
+      const r = D.run("UPDATE coupons SET status='USED',used_order_no=? WHERE id=? AND account_id=? AND status='UNUSED'", orderNo, benefits.couponId, id)
+      if (!r.changes) throw C.error('coupon.used')
+    }
   }
   if (benefits.pointsUsed > 0) {
-    D.run('UPDATE point_accounts SET balance=balance-?,total_spent=total_spent+?,version=version+1 WHERE account_id=?',
-      benefits.pointsUsed, benefits.pointsUsed, id)
+    const r = D.run('UPDATE point_accounts SET balance=balance-?,total_spent=total_spent+?,version=version+1 WHERE account_id=? AND balance>=?',
+      benefits.pointsUsed, benefits.pointsUsed, id, benefits.pointsUsed)
+    if (!r.changes) throw C.error('points.insufficient')
     D.run(`INSERT INTO point_ledger (account_id,delta,reason,biz_no,created_at)
       VALUES (?,?,'订单积分抵扣',?,?)`, id, -benefits.pointsUsed, orderNo, now())
   }
@@ -299,7 +315,8 @@ function applyBenefits(accountId, orderNo, benefits) {
 
 function awardOrderPoints(orderNo) {
   const order = D.get('SELECT * FROM orders WHERE no=?', orderNo)
-  if (!order || order.points_awarded || !order.points_earned) return { awarded: 0 }
+  const paid = D.get('SELECT payment_id FROM payments WHERE order_no=? AND status=? LIMIT 1', orderNo, C.PAY_STATUS.PAID)
+  if (!order || !paid || order.points_awarded || !order.points_earned) return { awarded: 0 }
   D.tx(() => {
     const claimed = D.get('SELECT points_awarded FROM orders WHERE no=?', orderNo)
     if (claimed.points_awarded) return
@@ -316,9 +333,10 @@ function createInquiry(ctx, body) {
   const id = customerId(ctx)
   const textValue = text(body.text || body.title, 'inquiry.reply.empty')
   const source = text(body.source || 'product', 'validation.required')
-  D.run(`INSERT INTO inquiries (customer_id,text,source,handled,status,created_at)
-    VALUES (?,?,?,0,'OPEN',?)`, id, textValue, source, now())
-  insertMessage(ROLE.MERCHANT, ctx.merchantId || 'M001', '新询价待处理', `收到新的${source}咨询：${textValue}`, 'merchant')
+  const merchantId = ctx.merchantId || 'M001'
+  D.run(`INSERT INTO inquiries (customer_id,text,source,handled,status,merchant_id,created_at)
+    VALUES (?,?,?,0,'OPEN',?,?)`, id, textValue, source, merchantId, now())
+  insertMessage(ROLE.MERCHANT, merchantId, '新询价待处理', `收到新的${source}咨询：${textValue}`, 'merchant')
   insertMessage(ROLE.CUSTOMER, id, '询价已提交', '顾问会尽快联系你。', 'messages')
   return { ok: true }
 }
@@ -330,7 +348,7 @@ function replyInquiry(ctx, id, reply) {
   assertRole(ctx, ROLE.MERCHANT)
   const value = text(reply, 'inquiry.reply.empty')
   const row = D.get('SELECT * FROM inquiries WHERE id=?', id)
-  if (!row) throw C.error('inquiry.not_found')
+  if (!row || row.merchant_id !== ctx.merchantId) throw C.error('inquiry.not_found')
   if (row.status === 'CLOSED') throw C.error('inquiry.not_found')
   D.run("UPDATE inquiries SET reply=?,reply_by=?,replied_at=?,handled=1,status='REPLIED' WHERE id=?",
     value, ctx.name || ctx.merchantId, now(), id)
@@ -339,7 +357,7 @@ function replyInquiry(ctx, id, reply) {
 }
 function closeInquiry(ctx, id) {
   assertRole(ctx, ROLE.MERCHANT)
-  const r = D.run("UPDATE inquiries SET status='CLOSED',handled=1 WHERE id=?", id)
+  const r = D.run("UPDATE inquiries SET status='CLOSED',handled=1 WHERE id=? AND merchant_id=?", id, ctx.merchantId)
   if (!r.changes) throw C.error('inquiry.not_found')
   return D.get('SELECT * FROM inquiries WHERE id=?', id)
 }
@@ -419,7 +437,8 @@ function listChatSessions(ctx) {
   return D.all(`SELECT s.*,a.name AS customer_name,
     (SELECT content FROM chat_messages WHERE session_id=s.id ORDER BY id DESC LIMIT 1) AS last_message
     FROM chat_sessions s LEFT JOIN accounts a ON a.id=s.customer_id
-    ORDER BY s.last_message_at DESC`)
+    WHERE s.merchant_id=?
+    ORDER BY s.last_message_at DESC`, ctx.merchantId)
 }
 function rateChat(ctx, rating) {
   const s = ensureCustomerSession(ctx)
@@ -458,8 +477,9 @@ function createPost(ctx, input) {
   const cat = text(input.cat || '选购经验', 'validation.required')
   const nowAt = now()
   const r = D.run(`INSERT INTO posts (author_id,author_name,cat,title,body,product_code,status,likes,comment_count,created_at,updated_at)
-    VALUES (?,?,?,?,?,?,'PUBLISHED',0,0,?,?)`, id, ctx.name || '萝卜用户', cat, title, body, input.productCode || null, nowAt, nowAt)
-  return getPost(ctx, r.lastInsertRowid)
+    VALUES (?,?,?,?,?,?,'PENDING',0,0,?,?)`, id, ctx.name || '萝卜用户', cat, title, body, input.productCode || null, nowAt, nowAt)
+  insertMessage(ROLE.CUSTOMER, id, '话题已提交', `你的话题「${title}」已提交，审核通过后将公开展示。`, 'messages')
+  return D.get('SELECT * FROM posts WHERE id=?', r.lastInsertRowid)
 }
 function likePost(ctx, id) {
   const uid = customerId(ctx)
@@ -503,8 +523,13 @@ function addReview(ctx, input) {
   const title = text(input.title, 'review.title.empty')
   const body = text(input.body, 'review.body.empty')
   const rating = Number(input.rating || 5)
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) throw C.error('validation.invalid')
+  const purchased = D.get(`SELECT o.no FROM orders o JOIN order_items i ON i.order_no=o.no
+    WHERE o.customer_id=? AND i.code=? AND o.status IN ('已完成','待收货','待发货') LIMIT 1`, id, codeValue)
+  if (!purchased) throw C.error('review.not_purchased')
   D.run(`INSERT INTO reviews (account_id,code,author_name,rating,title,body,status,created_at)
-    VALUES (?,?,?,?,?,?,'PUBLISHED',?)`, id, codeValue, ctx.name || '萝卜用户', rating, title, body, now())
+    VALUES (?,?,?,?,?,?,'PENDING',?)`, id, codeValue, ctx.name || '萝卜用户', rating, title, body, now())
+  insertMessage(ROLE.CUSTOMER, id, '评价已提交', `你对「${codeValue}」的评价已提交，审核通过后将公开展示。`, 'messages')
   return listReviews(codeValue)
 }
 
@@ -640,13 +665,13 @@ function listAfterSales(ctx, scope) {
     return D.all('SELECT * FROM after_sales WHERE customer_id=? ORDER BY id DESC', id)
   }
   assertRole(ctx, ROLE.MERCHANT)
-  return D.all('SELECT * FROM after_sales ORDER BY id DESC')
+  return D.all('SELECT * FROM after_sales WHERE merchant_id=? ORDER BY id DESC', ctx.merchantId)
 }
 function updateAfterSale(ctx, id, status, reply) {
   assertRole(ctx, ROLE.MERCHANT)
   if (['PENDING', 'PROCESSING', 'DONE', 'REJECTED'].indexOf(status) < 0) throw C.error('aftersale.status.invalid')
   const row = D.get('SELECT * FROM after_sales WHERE id=?', id)
-  if (!row) throw C.error('aftersale.not_found')
+  if (!row || row.merchant_id !== ctx.merchantId) throw C.error('aftersale.not_found')
   D.run('UPDATE after_sales SET status=?,reply=?,updated_at=? WHERE id=?', status, reply || row.reply || '', now(), id)
   if (reply) insertMessage(ROLE.CUSTOMER, row.customer_id, '售后处理更新', `订单 ${row.order_no} 的售后回复：${reply}`, 'orders')
   return D.get('SELECT * FROM after_sales WHERE id=?', id)
@@ -689,11 +714,12 @@ function listIssuedCoupons(ctx) {
 }
 function setCouponStatus(ctx, id, status) {
   assertRole(ctx, ROLE.MERCHANT)
-  if (['CANCELED', 'UNUSED'].indexOf(status) < 0) throw C.error('coupon.invalid')
+  if (status !== 'CANCELED') throw C.error('coupon.invalid')
   const row = D.get('SELECT * FROM coupons WHERE id=?', id)
   if (!row) throw C.error('coupon.not_found')
-  if (row.status === 'USED' && status === 'UNUSED') throw C.error('coupon.invalid')
-  D.run('UPDATE coupons SET status=? WHERE id=?', status, id)
+  if (row.status !== 'UNUSED') throw C.error('coupon.invalid')
+  const claim = D.run("UPDATE coupons SET status='CANCELED' WHERE id=? AND status='UNUSED'", id)
+  if (!claim.changes) throw C.error('coupon.invalid')
   return D.get('SELECT * FROM coupons WHERE id=?', id)
 }
 
@@ -702,10 +728,11 @@ async function sendSmsCode(phone) {
   if (!/^1\d{10}$/.test(p)) throw C.error('auth.phone.invalid')
   const allowed = await Redis.allow('rate:sms:' + p, config.rateLimit.max, config.rateLimit.windowMs)
   if (!allowed) throw C.error('rate.limit')
-  const value = String(Math.floor(1000 + Math.random() * 9000))
+  const value = String(crypto.randomInt(100000, 1000000))
+  const hash = smsHash(p, value)
   const expires = new Date(Date.now() + 5 * 60 * 1000).toISOString()
-  D.run(`INSERT INTO sms_codes (phone,code,expires_at,used) VALUES (?,?,?,0)
-    ON CONFLICT(phone) DO UPDATE SET code=excluded.code,expires_at=excluded.expires_at,used=0`, p, value, expires)
+  D.run(`INSERT INTO sms_codes (phone,code,code_hash,expires_at,used,attempts) VALUES (?,?,?,?,0,0)
+    ON CONFLICT(phone) DO UPDATE SET code='',code_hash=excluded.code_hash,expires_at=excluded.expires_at,used=0,attempts=0`, p, '', hash, expires)
   return config.isProd
     ? { phone: p, expiresAt: expires }
     : { phone: p, devCode: value, expiresAt: expires }
@@ -713,9 +740,15 @@ async function sendSmsCode(phone) {
 function verifySmsCode(phone, codeValue) {
   const p = text(phone, 'auth.phone.invalid')
   const row = D.get('SELECT * FROM sms_codes WHERE phone=?', p)
-  if (!row || row.used || row.code !== String(codeValue || '')) throw C.error('auth.sms.invalid')
+  if (!row || row.used) throw C.error('auth.sms.invalid')
   if (new Date(row.expires_at).getTime() <= Date.now()) throw C.error('auth.sms.expired')
-  D.run('UPDATE sms_codes SET used=1 WHERE phone=?', p)
+  if (Number(row.attempts || 0) >= 5) throw C.error('rate.limit')
+  const expected = row.code_hash || smsHash(p, row.code || '')
+  if (expected !== smsHash(p, String(codeValue || ''))) {
+    D.run('UPDATE sms_codes SET attempts=attempts+1 WHERE phone=?', p)
+    throw C.error('auth.sms.invalid')
+  }
+  D.run('UPDATE sms_codes SET used=1, code=?, code_hash=? WHERE phone=?', '', expected, p)
   return p
 }
 

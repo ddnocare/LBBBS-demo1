@@ -1,11 +1,14 @@
 const app = getApp()
 const api = require('../../utils/api.js')
 const ICONS = require('../../utils/icons.js')
+const CFG = require('../../utils/config.js')
 
 Page({
   data: {
     showAuthModal: false, showAbout: false, showProfile: false, showReserve: false, logged: false,
-    inquiries: [], nickname: '萝卜用户', points: 0, couponsCount: 0, level: 'LV1', levelName: '普通会员',
+    inquiries: [], nickname: '萝卜用户', points: 0, couponsCount: 0, level: 'LV1',
+    levelName: CFG.get('memberLevels', {})['1'] || '普通会员',
+    aboutText: CFG.get('aboutContent', '一个关于原木家具与生活方式的分享空间。记录木材、工艺与真实案例，也欢迎发起话题交流。'),
     reserveForm: { name: '', phone: '', time: '' },
     funcs: [
       { key: 'fav', name: '我的收藏', icon: ICONS.heart }, { key: 'cart', name: '购物车', icon: ICONS.cart },
@@ -30,7 +33,7 @@ Page({
         nickname: g.nickname || '萝卜用户',
         points, couponsCount: (g.coupons || []).length,
         level: points >= 1000 ? 'LV2' : 'LV1',
-        levelName: points >= 1000 ? '银卡会员' : '普通会员'
+        levelName: (CFG.get('memberLevels', {})[points >= 1000 ? '2' : '1']) || (points >= 1000 ? '银卡会员' : '普通会员')
       })
     })
   },

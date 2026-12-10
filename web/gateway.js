@@ -10,6 +10,15 @@
     sessionStorage.setItem('lb-role', r)
   }
   function setRole(r) { sessionStorage.setItem('lb-role', r) }
+  async function logout(role) {
+    const r = role || getRole()
+    const token = getToken(r)
+    if (token) {
+      try { await requestAs(r, 'POST', '/api/logout', {}) } catch (e) {}
+    }
+    sessionStorage.removeItem(tokenKey(r))
+    if (r === 'merchant') setRole('customer')
+  }
   function clearToken(role) { sessionStorage.removeItem(tokenKey(role || getRole())) }
 
   async function requestAs(role, method, path, body) {
@@ -55,7 +64,7 @@
       const openid = sessionStorage.getItem('lb-openid') || ('web-' + Math.random().toString(36).slice(2))
       sessionStorage.setItem('lb-openid', openid)
       await loginCustomer(openid, '访客客户')
-      if (role !== 'customer') setRole(role)
+      if (getRole() !== 'customer') setRole('customer')
     }
     const customerRequest = (method, path) => requestAs('customer', method, path)
     const [products, orders, messages, wallet, favorites, footprints, history, cart, addresses, inquiries, posts] = await Promise.all([
@@ -73,8 +82,10 @@
     ])
     const cases = await maybe(customerRequest('GET', '/api/content/case'))
     const notices = await maybe(customerRequest('GET', '/api/content/notice'))
+    const config = await maybe(request('GET', '/api/config'))
     return {
       role,
+      config: config || {},
       products: products.list,
       orders: orders.list,
       messages: messages.list,
@@ -189,7 +200,7 @@
   async function setContentStatus(id, status) { return request('POST', `/api/content/${id}/status`, { status }) }
 
   window.LBGateway = {
-    getToken, setToken, clearToken, getRole, setRole, request, requestAs,
+    getToken, setToken, clearToken, logout, getRole, setRole, request, requestAs,
     categories, saveCategory, setCategoryStatus, adminProducts, saveProduct, setProductStatus,
     adminReviews, setReviewStatus, afterSales, updateAfterSale, issuedCoupons, issueCoupon, setCouponStatus,
     pointsRules, savePointsRules,

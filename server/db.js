@@ -18,6 +18,121 @@ function ensureColumn(table, column, definition) {
   if (!hasColumn(table, column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`)
 }
 
+const MIGRATIONS = [
+  {
+    version: 1,
+    name: 'legacy-columns',
+    up() {
+      ensureColumn('orders', 'coupon_id', 'INTEGER')
+      ensureColumn('orders', 'coupon_discount', 'REAL NOT NULL DEFAULT 0')
+      ensureColumn('orders', 'points_used', 'INTEGER NOT NULL DEFAULT 0')
+      ensureColumn('orders', 'points_discount', 'REAL NOT NULL DEFAULT 0')
+      ensureColumn('orders', 'points_earned', 'INTEGER NOT NULL DEFAULT 0')
+      ensureColumn('orders', 'points_awarded', 'INTEGER NOT NULL DEFAULT 0')
+      ensureColumn('products', 'category_code', "TEXT NOT NULL DEFAULT 'desk'")
+      ensureColumn('products', 'detail', 'TEXT')
+      ensureColumn('products', 'images', 'TEXT')
+      ensureColumn('reviews', 'status', "TEXT NOT NULL DEFAULT 'PUBLISHED'")
+      ensureColumn('messages', 'kind', "TEXT NOT NULL DEFAULT 'system'")
+      ensureColumn('messages', 'deleted_at', 'TEXT')
+      ensureColumn('inquiries', 'reply', 'TEXT')
+      ensureColumn('inquiries', 'reply_by', 'TEXT')
+      ensureColumn('inquiries', 'replied_at', 'TEXT')
+      ensureColumn('inquiries', 'status', "TEXT NOT NULL DEFAULT 'OPEN'")
+      ensureColumn('sms_codes', 'attempts', 'INTEGER NOT NULL DEFAULT 0')
+      ensureColumn('inquiries', 'merchant_id', "TEXT NOT NULL DEFAULT 'M001'")
+    }
+  },
+  {
+    version: 2,
+    name: 'query-indexes',
+    up() {
+      db.exec(`
+        CREATE INDEX IF NOT EXISTS idx_orders_customer ON orders(customer_id,created_at);
+        CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(status);
+        CREATE INDEX IF NOT EXISTS idx_messages_recipient ON messages(recipient_role,recipient_id,read,deleted_at);
+        CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions(expires_at);
+        CREATE INDEX IF NOT EXISTS idx_reviews_code ON reviews(code,status);
+        CREATE INDEX IF NOT EXISTS idx_content_kind ON content_items(kind,status);
+        CREATE INDEX IF NOT EXISTS idx_after_sales_customer ON after_sales(customer_id,status);
+        CREATE INDEX IF NOT EXISTS idx_after_sales_merchant ON after_sales(merchant_id,status);
+        CREATE INDEX IF NOT EXISTS idx_order_items_no ON order_items(order_no);
+        CREATE INDEX IF NOT EXISTS idx_order_items_code ON order_items(code);
+        CREATE INDEX IF NOT EXISTS idx_cart_account ON cart_items(account_id);
+        CREATE INDEX IF NOT EXISTS idx_payments_order ON payments(order_no,status);
+        CREATE INDEX IF NOT EXISTS idx_chat_messages_session ON chat_messages(session_id,id);
+        CREATE INDEX IF NOT EXISTS idx_chat_sessions_merchant ON chat_sessions(merchant_id,status);
+        CREATE INDEX IF NOT EXISTS idx_coupons_account_status ON coupons(account_id,status);
+        CREATE INDEX IF NOT EXISTS idx_point_ledger_account ON point_ledger(account_id);
+        CREATE INDEX IF NOT EXISTS idx_post_comments_post ON post_comments(post_id,status);
+        CREATE INDEX IF NOT EXISTS idx_inquiries_merchant ON inquiries(merchant_id,status);
+        CREATE INDEX IF NOT EXISTS idx_orders_merchant ON orders(merchant_id,created_at);
+      `)
+    }
+  },
+  {
+    version: 3,
+    name: 'stock-reservations-and-payment-uniqueness',
+    up() {
+      ensureColumn('products', 'reserved', 'INTEGER NOT NULL DEFAULT 0')
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS stock_reservations (
+          order_no TEXT NOT NULL, code TEXT NOT NULL, qty INTEGER NOT NULL,
+          expires_at TEXT NOT NULL, released INTEGER NOT NULL DEFAULT 0,
+          PRIMARY KEY (order_no, code)
+        );
+        CREATE INDEX IF NOT EXISTS idx_stock_reservations_expiry ON stock_reservations(expires_at,released);
+        CREATE INDEX IF NOT EXISTS idx_stock_reservations_order ON stock_reservations(order_no,released);
+      `)
+      db.exec(`DELETE FROM payments WHERE status='待支付' AND payment_id NOT IN
+        (SELECT MAX(payment_id) FROM payments WHERE status='待支付' GROUP BY order_no)`)
+      db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_payments_pending_unique ON payments(order_no) WHERE status='待支付'`)
+    }
+  },
+  {
+    version: 4,
+    name: 'fix-pending-payment-unique-index',
+    up() {
+      db.exec('DROP INDEX IF EXISTS idx_payments_pending_unique')
+      db.exec(`DELETE FROM payments WHERE status='待支付' AND payment_id NOT IN
+        (SELECT MAX(payment_id) FROM payments WHERE status='待支付' GROUP BY order_no)`)
+      db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_payments_pending_unique ON payments(order_no) WHERE status='待支付'`)
+    }
+  },
+  {
+    version: 5,
+    name: 'hash-sms-codes',
+    up() {
+      ensureColumn('sms_codes', 'code_hash', 'TEXT')
+      db.exec("UPDATE sms_codes SET code='' WHERE code_hash IS NOT NULL AND code_hash<>''")
+    }
+  }
+]
+
+function schemaVersion() {
+  return db.prepare('SELECT COALESCE(MAX(version),0) AS v FROM schema_migrations').get().v
+}
+
+function migrationList() {
+  return db.prepare('SELECT version,name,applied_at FROM schema_migrations ORDER BY version').all()
+}
+
+function migrate() {
+  const current = schemaVersion()
+  for (const migration of MIGRATIONS.filter(m => m.version > current)) {
+    db.exec('BEGIN')
+    try {
+      migration.up()
+      db.prepare('INSERT INTO schema_migrations (version,name,applied_at) VALUES (?,?,?)')
+        .run(migration.version, migration.name, new Date().toISOString())
+      db.exec('COMMIT')
+    } catch (e) {
+      db.exec('ROLLBACK')
+      throw e
+    }
+  }
+}
+
 function init() {
   db.exec(`
     CREATE TABLE IF NOT EXISTS products (
@@ -64,7 +179,8 @@ function init() {
     CREATE TABLE IF NOT EXISTS inquiries (
       id INTEGER PRIMARY KEY AUTOINCREMENT, customer_id TEXT, text TEXT NOT NULL,
       source TEXT NOT NULL, handled INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL,
-      reply TEXT, reply_by TEXT, replied_at TEXT, status TEXT NOT NULL DEFAULT 'OPEN'
+      reply TEXT, reply_by TEXT, replied_at TEXT, status TEXT NOT NULL DEFAULT 'OPEN',
+      merchant_id TEXT NOT NULL DEFAULT 'M001'
     );
     CREATE TABLE IF NOT EXISTS audit_logs (
       id INTEGER PRIMARY KEY AUTOINCREMENT, actor TEXT NOT NULL, action TEXT NOT NULL,
@@ -149,39 +265,18 @@ function init() {
       UNIQUE(kind, item_key)
     );
     CREATE TABLE IF NOT EXISTS sms_codes (
-      phone TEXT PRIMARY KEY, code TEXT NOT NULL, expires_at TEXT NOT NULL, used INTEGER NOT NULL DEFAULT 0
+      phone TEXT PRIMARY KEY, code TEXT NOT NULL, expires_at TEXT NOT NULL, used INTEGER NOT NULL DEFAULT 0,
+      attempts INTEGER NOT NULL DEFAULT 0
     );
     CREATE TABLE IF NOT EXISTS settings (
       key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS schema_migrations (
+      version INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at TEXT NOT NULL
+    );
   `)
 
-  db.exec(`
-    CREATE INDEX IF NOT EXISTS idx_orders_customer ON orders(customer_id,created_at);
-    CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(status);
-    CREATE INDEX IF NOT EXISTS idx_messages_recipient ON messages(recipient_role,recipient_id,read,deleted_at);
-    CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions(expires_at);
-    CREATE INDEX IF NOT EXISTS idx_reviews_code ON reviews(code,status);
-    CREATE INDEX IF NOT EXISTS idx_content_kind ON content_items(kind,status);
-    CREATE INDEX IF NOT EXISTS idx_after_sales_customer ON after_sales(customer_id,status);
-  `)
-
-  ensureColumn('orders', 'coupon_id', 'INTEGER')
-  ensureColumn('orders', 'coupon_discount', 'REAL NOT NULL DEFAULT 0')
-  ensureColumn('orders', 'points_used', 'INTEGER NOT NULL DEFAULT 0')
-  ensureColumn('orders', 'points_discount', 'REAL NOT NULL DEFAULT 0')
-  ensureColumn('orders', 'points_earned', 'INTEGER NOT NULL DEFAULT 0')
-  ensureColumn('orders', 'points_awarded', 'INTEGER NOT NULL DEFAULT 0')
-  ensureColumn('products', 'category_code', "TEXT NOT NULL DEFAULT 'desk'")
-  ensureColumn('products', 'detail', 'TEXT')
-  ensureColumn('products', 'images', 'TEXT')
-  ensureColumn('reviews', 'status', "TEXT NOT NULL DEFAULT 'PUBLISHED'")
-  ensureColumn('messages', 'kind', "TEXT NOT NULL DEFAULT 'system'")
-  ensureColumn('messages', 'deleted_at', 'TEXT')
-  ensureColumn('inquiries', 'reply', 'TEXT')
-  ensureColumn('inquiries', 'reply_by', 'TEXT')
-  ensureColumn('inquiries', 'replied_at', 'TEXT')
-  ensureColumn('inquiries', "status", "TEXT NOT NULL DEFAULT 'OPEN'")
+  migrate()
 
   const count = db.prepare('SELECT COUNT(*) AS n FROM products').get()
   if (count.n === 0) {
@@ -291,24 +386,54 @@ function tx(fn) {
   db.exec('BEGIN')
   try { const r = fn(); db.exec('COMMIT'); return r } catch (e) { db.exec('ROLLBACK'); throw e }
 }
+function releaseReservations(orderNo) {
+  const rows = all('SELECT code,qty FROM stock_reservations WHERE order_no=? AND released=0', orderNo)
+  rows.forEach(r => {
+    run('UPDATE products SET reserved=MAX(0,reserved-?) WHERE code=?', r.qty, r.code)
+    run('UPDATE stock_reservations SET released=1 WHERE order_no=? AND code=? AND released=0', orderNo, r.code)
+  })
+  return rows.length
+}
+function releaseExpiredReservations() {
+  const rows = all('SELECT order_no FROM stock_reservations WHERE released=0 AND expires_at<=?', new Date().toISOString())
+  const orders = [...new Set(rows.map(r => r.order_no))]
+  orders.forEach(orderNo => {
+    tx(() => {
+      releaseReservations(orderNo)
+      run("UPDATE orders SET status='CANCELED' WHERE no=? AND status='UNPAID'", orderNo)
+    })
+  })
+  return orders.length
+}
 function health() {
   const check = db.prepare('PRAGMA quick_check').get()
   const ok = !check || Object.values(check)[0] === 'ok'
   return {
     ok,
-    path: DB_PATH,
     tables: db.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE type='table'").get().n,
-    size: fs.existsSync(DB_PATH) ? fs.statSync(DB_PATH).size : 0
+    size: fs.existsSync(DB_PATH) ? fs.statSync(DB_PATH).size : 0,
+    schema: { version: schemaVersion(), applied: migrationList().length }
   }
 }
 function backup(name) {
+  fs.mkdirSync(config.backupDir, { recursive: true })
   const stamp = new Date().toISOString().replace(/[:.]/g, '-')
   const file = path.join(config.backupDir, `${String(name || 'lbbbs').replace(/[^a-zA-Z0-9_-]/g, '')}-${stamp}.sqlite`)
   const escaped = file.replace(/'/g, "''")
-  try { db.exec(`VACUUM INTO '${escaped}'`) } catch (e) { fs.copyFileSync(DB_PATH, file) }
-  return file
+  try { db.exec(`VACUUM INTO '${escaped}'`) } catch (e) {
+    const tmp = file + '.tmp'
+    fs.copyFileSync(DB_PATH, tmp)
+    fs.renameSync(tmp, file)
+  }
+  const backups = fs.readdirSync(config.backupDir)
+    .filter(f => f.endsWith('.sqlite') && !f.endsWith('.tmp'))
+    .sort()
+  while (backups.length > config.backupRetention) {
+    try { fs.unlinkSync(path.join(config.backupDir, backups.shift())) } catch (e) {}
+  }
+  return path.basename(file)
 }
 let closed = false
 function close() { if (!closed) { db.close(); closed = true } }
 
-module.exports = { db, init, all, get, run, tx, health, backup, close, DB_PATH }
+module.exports = { db, init, migrate, schemaVersion, migrationList, all, get, run, tx, releaseReservations, releaseExpiredReservations, health, backup, close, DB_PATH }

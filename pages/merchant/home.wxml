@@ -8,9 +8,10 @@
     <view class="btn" bindtap="login">登录商家工作台</view>
   </view>
   <scroll-view scroll-y class="body" wx:else>
+    <view class="state error" wx:if="{{uiStatus === 'error'}}">{{uiText}}<text class="retry" bindtap="onShow">重试</text></view>
     <view class="hero">
       <view class="title">今日概览</view>
-      <view class="grid" wx:if="{{stats}}">
+      <view class="grid" wx:if="{{stats && uiStatus !== 'error'}}">
         <view class="cell"><view class="num">{{stats.pending}}</view><view class="lab">待处理</view></view>
         <view class="cell"><view class="num">{{stats.inTransit}}</view><view class="lab">在途</view></view>
         <view class="cell"><view class="num">{{stats.done}}</view><view class="lab">已完成</view></view>

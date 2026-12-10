@@ -2,12 +2,13 @@ const app = getApp()
 const api = require('../../utils/api.js')
 const ICONS = require('../../utils/icons.js')
 const UI = require('../../utils/ui-state.js')
+const CFG = require('../../utils/config.js')
 
 Page({
   data: {
     icons: ICONS,
     query: '', tab: 'product', products: [], cases: [], posts: [],
-    history: [], hotWords: ['橡木长桌', '北美胡桃', '圆桌', '白橡木', '侘寂风', '餐边柜'],
+    history: [], hotWords: String(CFG.get('hotSearchWords', '橡木长桌,北美胡桃,圆桌,白橡木,侘寂风,餐边柜')).split(',').filter(Boolean),
     status: 'loading', statusText: '加载中…'
   },
   onShow() {

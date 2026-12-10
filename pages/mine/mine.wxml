@@ -60,7 +60,7 @@
     <view class="modal">
       <view class="modal-title">关于萝卜BBS</view>
       <view class="modal-body"><view class="brand">萝</view><view class="brand-name">萝卜BBS</view>
-      <view class="about-text">一个关于原木家具与生活方式的分享空间。记录木材、工艺与真实案例，也欢迎发起话题交流。版本 1.2.0</view></view>
+      <view class="about-text">{{aboutText}}</view></view>
       <view class="modal-actions"><view class="confirm" bindtap="hideAbout">关闭</view></view>
     </view>
   </view>

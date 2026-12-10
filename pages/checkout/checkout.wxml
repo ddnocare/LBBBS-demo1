@@ -8,7 +8,7 @@
       <view class="pay {{!usedCoupon ? 'on' : ''}}" data-id="" bindtap="chooseCoupon">{{usedCoupon ? '○' : '◉'}} 不使用优惠券</view>
       <view class="pay {{subtotal < item.threshold ? 'disabled' : ''}}" wx:for="{{coupons}}" wx:key="id" data-id="{{item.id}}" bindtap="chooseCoupon">{{usedCoupon === item.id ? '◉' : '○'}} {{item.name}}{{subtotal < item.threshold ? '（未满足）' : ''}}</view>
     </view>
-    <view class="card"><view class="t">积分抵扣</view><view class="pay {{usePoints ? 'on' : ''}}" bindtap="togglePoints">{{usePoints ? '◉' : '○'}} 使用积分（{{points}} 积分，100 积分抵 ¥10）</view></view>
+    <view class="card"><view class="t">积分抵扣</view><view class="pay {{usePoints ? 'on' : ''}}" bindtap="togglePoints">{{usePoints ? '◉' : '○'}} 使用积分（{{points}} 积分，{{walletRules.step}} 积分抵 ¥{{walletRules.step / walletRules.useDivisor}}）</view></view>
     <view class="card"><view class="t">支付方式</view><view class="pay" wx:for="{{pays}}" wx:key="key" data-key="{{item.key}}" bindtap="choosePay"><text>{{pay === item.key ? '◉' : '○'}}</text> {{item.name}}</view></view>
     <view class="card"><view class="t">订单备注</view><input class="remark" value="{{remark}}" bindinput="onRemark" placeholder="选填，如送货时间" /></view>
   </scroll-view>

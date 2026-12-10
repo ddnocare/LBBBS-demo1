@@ -3,6 +3,15 @@ services:
     build: .
     ports:
       - "9124:9124"
+    restart: unless-stopped
+    stop_grace_period: 20s
+    init: true
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }
+    deploy:
+      resources:
+        limits: { memory: 512M, cpus: "1.0" }
     environment:
       NODE_ENV: production
       NODE_OPTIONS: --experimental-sqlite
@@ -10,11 +19,24 @@ services:
       HOST: 0.0.0.0
       LB_DB_PATH: /data/lbbbs.sqlite
       LB_BACKUP_DIR: /data/backups
-      LB_CORS_ORIGIN: ${LB_CORS_ORIGIN:-*}
-      LB_PAY_SECRET: ${LB_PAY_SECRET:-change-me}
+      LB_CORS_ORIGIN: ${LB_CORS_ORIGIN:?请设置 LB_CORS_ORIGIN，例如 https://your-domain.com}
+      LB_PAY_SECRET: ${LB_PAY_SECRET:?请设置强随机 LB_PAY_SECRET}
+      LB_OPS_TOKEN: ${LB_OPS_TOKEN:?请设置强随机 LB_OPS_TOKEN}
+      LB_PAY_GATEWAY: ${LB_PAY_GATEWAY:-wechat}
+      LB_WECHAT_APPID: ${LB_WECHAT_APPID:?请设置微信支付 AppID}
+      LB_WECHAT_MCH_ID: ${LB_WECHAT_MCH_ID:?请设置微信支付商户号}
+      LB_WECHAT_PRIVATE_KEY: ${LB_WECHAT_PRIVATE_KEY:?请设置微信支付商户私钥}
+      LB_WECHAT_CERT_SERIAL: ${LB_WECHAT_CERT_SERIAL:?请设置微信支付证书序列号}
+      LB_WECHAT_PAY_CERT: ${LB_WECHAT_PAY_CERT:?请设置微信平台证书}
+      LB_WECHAT_API_V3_KEY: ${LB_WECHAT_API_V3_KEY:?请设置微信支付 APIv3 密钥}
+      LB_WECHAT_NOTIFY_URL: ${LB_WECHAT_NOTIFY_URL:?请设置微信支付回调地址}
       REDIS_URL: redis://redis:6379
       LB_REDIS_PREFIX: lbbbs:
       LB_RATE_LIMIT_ENABLED: "true"
+      LB_RATE_LIMIT_FAIL_OPEN: "false"
+      LB_ACCESS_LOG: "true"
+      LB_SHUTDOWN_TIMEOUT_MS: "15000"
+      LB_METRICS_ENABLED: "true"
     volumes:
       - lbbbs-data:/data
     depends_on:
@@ -28,7 +50,15 @@ services:
 
   redis:
     image: redis:7-alpine
-    command: redis-server --appendonly yes
+    command: redis-server --appendonly yes --maxmemory 128mb --maxmemory-policy ${LB_REDIS_MAXMEMORY_POLICY:-noeviction}
+    restart: unless-stopped
+    stop_grace_period: 10s
+    logging:
+      driver: json-file
+      options: { max-size: "5m", max-file: "3" }
+    deploy:
+      resources:
+        limits: { memory: 192M, cpus: "0.5" }
     volumes:
       - redis-data:/data
     healthcheck:

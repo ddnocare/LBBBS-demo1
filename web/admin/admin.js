@@ -34,6 +34,7 @@
   const items = [
     { key: 'dashboard', name: '数据看板' }, { key: 'products', name: '商品管理' },
     { key: 'categories', name: '分类管理' }, { key: 'homepage', name: '首页配置' },
+    { key: 'config', name: '运营配置' },
     { key: 'orders', name: '订单管理' }, { key: 'aftersales', name: '售后处理' },
     { key: 'inquiries', name: '询价处理' }, { key: 'chat', name: '客服会话' },
     { key: 'reviews', name: '评价审核' }, { key: 'posts', name: '社区审核' },
@@ -174,6 +175,41 @@
         })
         $('saveCat').onclick = async () => {
           try { await api('POST', '/api/categories', { code: $('cCode').value.trim(), name: $('cName').value.trim(), icon: $('cIcon').value.trim(), sort: Number($('cSort').value) || 0 }); toast('分类已保存'); render() } catch (e) { toast(e.message) }
+        }
+      }
+      if (page === 'config') {
+        const [defs, values] = await Promise.all([
+          api('GET', '/api/admin/config/definitions'),
+          api('GET', '/api/config')
+        ])
+        const groups = [...new Set(defs.map(d => d.group))]
+        const field = d => {
+          const v = values[d.key]
+          if (d.type === 'switch') return `<label class="switch"><input type="checkbox" data-config-key="${E(d.key)}" ${v ? 'checked' : ''} /> ${E(d.label)}</label>`
+          if (d.type === 'json') return `<div class="field"><label>${E(d.label)}</label><textarea rows="6" data-config-key="${E(d.key)}">${E(JSON.stringify(v, null, 2))}</textarea>${d.hint ? `<small>${E(d.hint)}</small>` : ''}</div>`
+          if (d.type === 'textarea') return `<div class="field"><label>${E(d.label)}</label><textarea rows="3" data-config-key="${E(d.key)}">${E(v)}</textarea></div>`
+          if (d.type === 'number') return `<div class="field"><label>${E(d.label)}</label><input type="number" data-config-key="${E(d.key)}" value="${E(v)}" /></div>`
+          return `<div class="field"><label>${E(d.label)}</label><input data-config-key="${E(d.key)}" value="${E(v)}" />${d.hint ? `<small>${E(d.hint)}</small>` : ''}</div>`
+        }
+        box.innerHTML = `<div class="panel"><h3>运营配置</h3>
+          <p class="muted">这里修改后，用户端小程序下次启动或重新进入页面生效。</p>
+          ${groups.map(g => `<h4>${E(g)}</h4>${defs.filter(d => d.group === g).map(field).join('')}`).join('')}
+          <button id="saveConfig" class="ui-btn ui-btn--primary">保存全部配置</button>
+        </div>`
+        $('saveConfig').onclick = async () => {
+          try {
+            const payload = {}
+            box.querySelectorAll('[data-config-key]').forEach(el => {
+              const key = el.dataset.configKey
+              const def = defs.find(d => d.key === key)
+              if (def.type === 'switch') payload[key] = el.checked
+              else if (def.type === 'json') payload[key] = el.value
+              else if (def.type === 'number') payload[key] = Number(el.value)
+              else payload[key] = el.value
+            })
+            await api('POST', '/api/admin/config', payload)
+            toast('运营配置已保存'); render()
+          } catch (e) { toast(e.message || '保存失败') }
         }
       }
       if (page === 'homepage') {
@@ -473,7 +509,8 @@
     }
   }
 
-  function logout() {
+  async function logout() {
+    if (token) { try { await window.LBGateway.logout('merchant') } catch (e) {} }
     token = ''; sessionStorage.removeItem('lb-admin-token')
     $('app').style.display = 'none'; $('login').style.display = 'flex'
   }

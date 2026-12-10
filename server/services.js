@@ -29,6 +29,10 @@ async function issueToken(account) {
 
 async function auth(token) {
   if (!token) throw C.error('auth.token.expired')
+  //  revoked 状态以 DB 为准，避免 Redis 删除失败导致已登出 token 继续有效
+  const sessionRow = D.get('SELECT * FROM sessions WHERE token=?', token)
+  if (!sessionRow || sessionRow.revoked) throw C.error('auth.token.revoked')
+  if (new Date(sessionRow.expires_at).getTime() < Date.now()) throw C.error('auth.token.expired')
   const cached = await Redis.get(sessionKey(token))
   let result = null
   if (cached) {
@@ -118,22 +122,32 @@ function readMessage(ctx, id) {
 
 function submitOrder(ctx, input) {
   assertRole(ctx, ROLE.CUSTOMER)
+  D.releaseExpiredReservations()
   const items = (input.items || []).map(C.normalizeOrderItem)
   if (!items.length) throw C.error('order.reject.empty')
+  // 价格、名称、图片一律以服务端商品表为准，客户端传入仅作为商品编码与数量的载体
+  for (const it of items) {
+    const p = D.get('SELECT code,name,price,img,active FROM products WHERE code=?', it.code)
+    if (!p || !p.active) throw C.error('order.reject.stock')
+    it.name = p.name
+    it.price = p.price
+    it.img = p.img || it.img
+  }
   const address = input.address
   if (!address || !address.name || !address.phone || !address.detail) throw C.error('order.reject.no_address')
   const customerIdValue = String(ctx.id)
   const subtotal = items.reduce((s, i) => s + i.qty * i.price, 0)
-  const benefits = L.settleBenefits(customerIdValue, subtotal, input.couponId, !!input.usePoints)
-  const discount = Math.round((benefits.couponDiscount + benefits.pointsDiscount) * 100) / 100
-  const totals = { subtotal, discount, total: Math.max(0, Math.round((subtotal - discount) * 100) / 100) }
-  const no = 'LB' + Date.now().toString().slice(-10)
-  const merchantId = ctx.merchantId || 'M001'
+  const no = 'LB' + Date.now().toString(36).toUpperCase() + crypto.randomBytes(3).toString('hex').toUpperCase()
+  const customerAccount = D.get('SELECT merchant_id FROM accounts WHERE id=?', ctx.id)
+  const merchantId = ctx.merchantId || (customerAccount && customerAccount.merchant_id) || 'M001'
   const saved = D.tx(() => {
     for (const it of items) {
-      const p = D.get('SELECT stock FROM products WHERE code=? AND active=1', it.code)
-      if (!p || p.stock < it.qty) throw C.error('order.reject.stock')
+      const p = D.get('SELECT stock,reserved FROM products WHERE code=? AND active=1', it.code)
+      if (!p || p.stock - Number(p.reserved || 0) < it.qty) throw C.error('order.reject.stock')
     }
+    const benefits = L.settleBenefits(customerIdValue, subtotal, input.couponId, !!input.usePoints)
+    const discount = Math.round((benefits.couponDiscount + benefits.pointsDiscount) * 100) / 100
+    const totals = { subtotal, discount, total: Math.max(0, Math.round((subtotal - discount) * 100) / 100) }
     D.run(`INSERT INTO orders
       (no,customer_id,merchant_id,subtotal,discount,total,status,address,pay,remark,coupon,
        coupon_id,coupon_discount,points_used,points_discount,points_earned,created_at)
@@ -143,31 +157,36 @@ function submitOrder(ctx, input) {
       benefits.pointsUsed, benefits.pointsDiscount, benefits.pointsEarned, new Date().toISOString())
     const ins = D.db.prepare('INSERT INTO order_items (order_no,code,name,qty,color,price,img) VALUES (?,?,?,?,?,?,?)')
     items.forEach(it => ins.run(no, it.code, it.name, it.qty, it.color, it.price, it.img || ''))
+    const expiresAt = new Date(Date.now() + config.reservationTtlMs).toISOString()
+    const reserve = D.db.prepare('INSERT INTO stock_reservations (order_no,code,qty,expires_at) VALUES (?,?,?,?)')
+    items.forEach(it => {
+      D.run('UPDATE products SET reserved=reserved+? WHERE code=?', it.qty, it.code)
+      reserve.run(no, it.code, it.qty, expiresAt)
+    })
     L.applyBenefits(customerIdValue, no, benefits)
+    const payment = require('./payments.js').createPayment(ctx, no)
     saveMessage(C.buildMessage('订单待支付', `订单 ${no} 已生成，请尽快完成支付。`, 'orders', ROLE.CUSTOMER, customerIdValue))
     audit(customerIdValue, 'order.submit', no)
-    return getOrder(ctx, no)
+    const result = getOrder(ctx, no)
+    result.paymentId = payment.paymentId
+    result.couponDiscount = benefits.couponDiscount
+    result.pointsUsed = benefits.pointsUsed
+    result.pointsDiscount = benefits.pointsDiscount
+    result.pointsEarned = benefits.pointsEarned
+    return result
   })
-  // 支付单创建在事务外，避免 payments 模块与 services 循环依赖问题
-  const payment = require('./payments.js').createPayment(ctx, no)
-  saved.paymentId = payment.paymentId
-  saved.couponDiscount = benefits.couponDiscount
-  saved.pointsUsed = benefits.pointsUsed
-  saved.pointsDiscount = benefits.pointsDiscount
-  saved.pointsEarned = benefits.pointsEarned
   return saved
 }
 
 function maskPhone(phone) { return String(phone || '').replace(/^(\d{3})\d{4}(\d{4})$/, '$1****$2') }
 
-function serializeOrder(row) {
+function serializeOrder(row, payments, itemsByOrder) {
   if (!row) return null
   const address = JSON.parse(row.address)
   address.phone = maskPhone(address.phone)
-  const pay = D.get('SELECT payment_id,status,signature FROM payments WHERE order_no=? ORDER BY created_at DESC LIMIT 1', row.no)
-  return { ...row, address, paymentId: pay ? pay.payment_id : null, paymentStatus: pay ? pay.status : null,
-    paymentSignature: pay ? pay.signature : null,
-    items: D.all('SELECT * FROM order_items WHERE order_no=?', row.no) }
+  const pay = payments ? payments[row.no] : D.get('SELECT payment_id,status FROM payments WHERE order_no=? ORDER BY created_at DESC LIMIT 1', row.no)
+  const items = itemsByOrder ? (itemsByOrder[row.no] || []) : D.all('SELECT * FROM order_items WHERE order_no=?', row.no)
+  return { ...row, address, paymentId: pay ? pay.payment_id : null, paymentStatus: pay ? pay.status : null, items }
 }
 
 function getOrder(ctx, no) {
@@ -188,7 +207,18 @@ function listOrders(ctx, filter) {
   const rows = D.all(sql, ...args)
   const page = Math.max(1, Number(o.page) || 1)
   const pageSize = Math.min(100, Number(o.pageSize) || 20)
-  return { list: rows.slice((page - 1) * pageSize, page * pageSize).map(serializeOrder),
+  const paged = rows.slice((page - 1) * pageSize, page * pageSize)
+  const nos = paged.map(r => r.no)
+  const payments = {}
+  const itemsByOrder = {}
+  if (nos.length) {
+    const placeholders = nos.map(() => '?').join(',')
+    D.all(`SELECT payment_id,status,order_no FROM payments WHERE order_no IN (${placeholders}) ORDER BY created_at DESC`, ...nos)
+      .forEach(p => { if (!payments[p.order_no]) payments[p.order_no] = p })
+    D.all(`SELECT * FROM order_items WHERE order_no IN (${placeholders})`, ...nos)
+      .forEach(it => { (itemsByOrder[it.order_no] = itemsByOrder[it.order_no] || []).push(it) })
+  }
+  return { list: paged.map(r => serializeOrder(r, payments, itemsByOrder)),
     total: rows.length, page, pageSize }
 }
 
@@ -201,7 +231,8 @@ function advanceOrder(ctx, no, to) {
   // 权限：发货与售后完成只允许商家/管理员；客户只能确认收货
   if (target === ORDER_STATUS.SHIPPED && ctx.role === ROLE.CUSTOMER) throw C.error('auth.deny.role')
   if (row.status === ORDER_STATUS.AFTER_SALE && ctx.role === ROLE.CUSTOMER) throw C.error('auth.deny.role')
-  D.run('UPDATE orders SET status=? WHERE no=?', target, no)
+  const claim = D.run('UPDATE orders SET status=? WHERE no=? AND status=?', target, no, row.status)
+  if (!claim.changes) throw C.error('order.reject.transition')
   if (target === ORDER_STATUS.DONE) L.awardOrderPoints(no)
   const title = target === ORDER_STATUS.SHIPPED ? '订单已发货' : target === ORDER_STATUS.DONE ? '订单已完成' : `订单${target}`
   saveMessage(C.buildMessage(title, `订单 ${no} 状态已更新为「${target}」。`, 'orders', ROLE.CUSTOMER, row.customer_id))
@@ -218,7 +249,8 @@ function applyAfterSale(ctx, no) {
   assertDataScope(ctx, row)
   assertRole(ctx, ROLE.CUSTOMER)
   if (!C.canAfterSale(row.status)) throw C.error('aftersale.duplicate')
-  D.run('UPDATE orders SET status=? WHERE no=?', ORDER_STATUS.AFTER_SALE, no)
+  const claim = D.run('UPDATE orders SET status=? WHERE no=? AND status=?', ORDER_STATUS.AFTER_SALE, no, row.status)
+  if (!claim.changes) throw C.error('aftersale.duplicate')
   const nowAt = new Date().toISOString()
   D.run('INSERT INTO inquiries (customer_id,text,source,handled,created_at) VALUES (?,?,?,0,?)',
     row.customer_id, `售后申请：${no}`, 'aftersale', nowAt)
@@ -232,7 +264,7 @@ function applyAfterSale(ctx, no) {
 
 function listInquiries(ctx) {
   assertRole(ctx, ROLE.MERCHANT)
-  return D.all('SELECT * FROM inquiries ORDER BY id DESC')
+  return D.all('SELECT * FROM inquiries WHERE merchant_id=? ORDER BY id DESC', ctx.merchantId)
     .map(i => ({ ...i, status: i.status || (i.handled ? 'REPLIED' : 'OPEN') }))
 }
 
@@ -245,11 +277,12 @@ function updateProduct(ctx, code, patch) {
   const fields = []
   const args = []
   if (patch.price !== undefined) { fields.push('price=?'); args.push(Number(patch.price)) }
-  if (patch.stock !== undefined) { fields.push('stock=?'); args.push(Number(patch.stock)) }
+  if (patch.stock !== undefined) { fields.push('stock=?', 'reserved=?'); args.push(Number(patch.stock), 0) }
   if (patch.active !== undefined) { fields.push('active=?'); args.push(patch.active ? 1 : 0) }
   if (!fields.length) return getProduct(code)
   args.push(code)
   D.run(`UPDATE products SET ${fields.join(',')} WHERE code=?`, ...args)
+  if (patch.stock !== undefined) D.run('UPDATE stock_reservations SET released=1 WHERE code=? AND released=0', code)
   audit(ctx.name, 'product.update', `${code} ${JSON.stringify(patch)}`)
   return getProduct(code)
 }
@@ -259,10 +292,11 @@ function dashboard(ctx, options) {
   const range = ['7d', '30d', '90d', 'all'].indexOf((options && options.range) || '') >= 0
     ? (options && options.range) : '30d'
   const days = { '7d': 7, '30d': 30, '90d': 90 }[range]
-  const args = []
-  let where = ''
+  const merchantId = ctx.merchantId
+  const args = [merchantId]
+  let where = ' WHERE merchant_id=?'
   if (days) {
-    where = ' WHERE created_at >= ?'
+    where += ' AND created_at >= ?'
     args.push(new Date(Date.now() - days * 24 * 3600 * 1000).toISOString())
   }
   const statusCount = {}
@@ -276,8 +310,8 @@ function dashboard(ctx, options) {
     inTransit: statusCount[ORDER_STATUS.SHIPPED] || 0,
     done: statusCount[ORDER_STATUS.DONE] || 0,
     afterSale: statusCount[ORDER_STATUS.AFTER_SALE] || 0,
-    inquiries: D.get("SELECT COUNT(*) AS n FROM inquiries WHERE status='OPEN'").n,
-    chat: D.get("SELECT COUNT(*) AS n FROM chat_sessions WHERE status='OPEN'").n,
+    inquiries: D.get("SELECT COUNT(*) AS n FROM inquiries WHERE status='OPEN' AND merchant_id=?", merchantId).n,
+    chat: D.get("SELECT COUNT(*) AS n FROM chat_sessions WHERE status='OPEN' AND merchant_id=?", merchantId).n,
     posts: D.get("SELECT COUNT(*) AS n FROM posts WHERE status='PUBLISHED'").n,
     products: D.get('SELECT COUNT(*) AS n FROM products WHERE active=1').n,
     range,
@@ -287,15 +321,18 @@ function dashboard(ctx, options) {
 }
 
 async function loginMerchant(phone, password) {
+  const key = 'rate:merchant-login:' + String(phone || '')
+  if (!(await Redis.allow(key, config.loginLimit.max, config.loginLimit.windowMs))) throw C.error('rate.limit')
   const a = D.get("SELECT * FROM accounts WHERE role='merchant' AND phone=?", phone)
   if (!a || !verifyPassword(password, a.password)) throw C.error('auth.oauth.failed')
+  await Redis.del(key)
   return { token: await issueToken(a), role: a.role, name: a.name }
 }
 
 async function loginCustomer(openid, name) {
   let a = D.get('SELECT * FROM accounts WHERE openid=?', openid)
   if (!a) {
-    D.run("INSERT INTO accounts (kind,openid,name,role,merchant_id,created_at) VALUES ('customer',?,?,'customer','M001',?)",
+    D.run("INSERT OR IGNORE INTO accounts (kind,openid,name,role,merchant_id,created_at) VALUES ('customer',?,?,'customer','M001',?)",
       openid, name || '萝卜用户', new Date().toISOString())
     a = D.get('SELECT * FROM accounts WHERE openid=?', openid)
   }
@@ -307,7 +344,7 @@ async function loginCustomerByPhone(phone, code, name) {
   const verified = L.verifySmsCode(phone, code)
   let a = D.get('SELECT * FROM accounts WHERE phone=?', verified)
   if (!a) {
-    D.run("INSERT INTO accounts (kind,phone,name,role,merchant_id,created_at) VALUES ('customer',?,?,'customer','M001',?)",
+    D.run("INSERT OR IGNORE INTO accounts (kind,phone,name,role,merchant_id,created_at) VALUES ('customer',?,?,'customer','M001',?)",
       verified, name || '萝卜用户', new Date().toISOString())
     a = D.get('SELECT * FROM accounts WHERE phone=?', verified)
   }

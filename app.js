@@ -5,7 +5,7 @@ const defaults = {
   cart: {}, favorites: [], inquiries: [], inquiryRows: [], comments: {}, reviews: {},
   orders: [], addresses: [], messages: [],
   searchHistory: [], footprints: [],
-  coupons: [], points: 0, usedCoupon: null, usePoints: false, serviceRating: 0,
+  coupons: [], points: 0, walletRules: { step: 100, useDivisor: 10 }, usedCoupon: null, usePoints: false, serviceRating: 0,
   service: [], logged: false, nickname: '萝卜用户', user: null,
   merchantStats: null, serverReady: false
 }
@@ -31,6 +31,10 @@ App({
   onLaunch() { this.syncServer() },
   syncServer() {
     const app = this
+    api.config().then(values => {
+      wx.setStorageSync('lb-config', values)
+      app.globalData.config = values
+    }).catch(() => {})
     if (api.getRole() === 'merchant' && api.getToken('merchant')) return app.syncMerchant()
     return api.ensureCustomer().then(() => Promise.all([
       api.profile().catch(() => null),
@@ -45,7 +49,11 @@ App({
     ])).then(([me, wallet, messages, addresses, favorites, footprints, history, cart, inquiries]) => {
       const g = app.globalData
       if (me) { g.user = me; g.nickname = me.name || g.nickname }
-      if (wallet) { g.points = wallet.balance; g.coupons = wallet.coupons }
+      if (wallet) {
+        g.points = wallet.balance
+        g.coupons = wallet.coupons
+        if (wallet.rules) g.walletRules = wallet.rules
+      }
       if (messages) g.messages = messages
       if (addresses) g.addresses = addresses
       if (favorites) g.favorites = favorites
@@ -80,7 +88,7 @@ App({
       cart: g.cart, favorites: g.favorites, inquiries: g.inquiries, inquiryRows: g.inquiryRows,
       comments: g.comments, reviews: g.reviews, orders: g.orders, addresses: g.addresses,
       messages: g.messages, searchHistory: g.searchHistory, footprints: g.footprints,
-      coupons: g.coupons, points: g.points, usedCoupon: g.usedCoupon, usePoints: g.usePoints,
+      coupons: g.coupons, points: g.points, walletRules: g.walletRules, usedCoupon: g.usedCoupon, usePoints: g.usePoints,
       service: g.service, serviceRating: g.serviceRating, logged: g.logged,
       nickname: g.nickname, user: g.user
     })

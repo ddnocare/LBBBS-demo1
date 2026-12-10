@@ -13,13 +13,19 @@ before(async () => {
   for (const f of [DB, DB + '-wal', DB + '-shm']) { try { fs.unlinkSync(f) } catch (e) {} }
   child = spawn(process.execPath, ['server/index.js'], {
     cwd: path.join(__dirname, '..', '..'),
-    env: { ...process.env, PORT: String(PORT), LB_DB_PATH: DB },
+    env: { ...process.env, PORT: String(PORT), LB_DB_PATH: DB, LB_RESERVATION_TTL_MS: '100' },
     stdio: 'ignore'
   })
   for (let i = 0; i < 300; i++) {
-    try { await fetch(BASE + '/api/products'); return } catch (e) { await new Promise(r => setTimeout(r, 100)) }
+    try { await fetch(BASE + '/api/products'); break } catch (e) { await new Promise(r => setTimeout(r, 100)) }
   }
-  throw new Error('server did not start')
+  const mt = await merchant()
+  const products = (await api('GET', '/api/admin/products', null, mt)).data.list
+  for (const p of products) {
+    await api('POST', '/api/admin/products', {
+      code: p.code, name: p.name, categoryCode: p.category_code, price: p.price, stock: 1000
+    }, mt)
+  }
 })
 after(() => { if (child) child.kill() })
 
@@ -41,8 +47,8 @@ async function merchant() {
 test('短信验证码由服务端生成并校验，个人资料服务端持久化', async () => {
   const sent = await api('POST', '/api/auth/sms/send', { phone: '13900000001' })
   assert.equal(sent.ok, true)
-  assert.match(sent.data.devCode, /^\d{4}$/)
-  const bad = await api('POST', '/api/auth/sms/login', { phone: '13900000001', code: '0000' })
+  assert.match(sent.data.devCode, /^\d{6}$/)
+  const bad = await api('POST', '/api/auth/sms/login', { phone: '13900000001', code: '000000' })
   assert.equal(bad.ok, false)
   assert.equal(bad.error.code, 'auth.sms.invalid')
   const login = await api('POST', '/api/auth/sms/login', { phone: '13900000001', code: sent.data.devCode })
@@ -173,10 +179,6 @@ test('商品部分字段编辑不会清空隐藏字段或误恢复上架', async
 test('评价审核与售后工单走服务端，优惠券可后台发放', async () => {
   const ct = await customer('logic-ops')
   const mt = await merchant()
-  const review = await api('POST', '/api/reviews', { code: 'Z101', title: '好用', body: '体验不错' }, ct)
-  const id = review.data.list[0].id
-  await api('POST', `/api/admin/reviews/${id}/status`, { status: 'HIDDEN' }, mt)
-  assert.ok(!(await api('GET', '/api/reviews?code=Z101')).data.list.some(r => r.id === id))
 
   const p = (await api('GET', '/api/products')).data.list.find(x => x.code === 'Z101')
   const order = await api('POST', '/api/orders', {
@@ -184,6 +186,17 @@ test('评价审核与售后工单走服务端，优惠券可后台发放', async
   }, ct)
   const pay = await api('POST', `/api/orders/${order.data.no}/payment`, {}, ct)
   await api('POST', `/api/payments/${pay.data.paymentId}/pay`, {}, ct)
+
+  const rejected = await api('POST', '/api/reviews', { code: 'NOT_PURCHASED', title: '未购买', body: '不应允许' }, ct)
+  assert.equal(rejected.ok, false)
+  assert.equal(rejected.error.code, 'review.not_purchased')
+  const review = await api('POST', '/api/reviews', { code: 'Z101', title: '好用', body: '体验不错' }, ct)
+  assert.equal(review.ok, true)
+  const pendingId = (await api('GET', '/api/admin/reviews?status=PENDING', null, mt)).data.list.find(r => r.code === 'Z101').id
+  assert.ok(!(await api('GET', '/api/reviews?code=Z101')).data.list.some(r => r.id === pendingId))
+  await api('POST', `/api/admin/reviews/${pendingId}/status`, { status: 'HIDDEN' }, mt)
+  assert.ok(!(await api('GET', '/api/reviews?code=Z101')).data.list.some(r => r.id === pendingId))
+
   await api('POST', `/api/orders/${order.data.no}/aftersale`, {}, ct)
   const after = await api('GET', '/api/aftersales?scope=mine', null, ct)
   assert.equal(after.data.list.length, 1)
@@ -198,7 +211,10 @@ test('社区话题发布、点赞、回复与审核走服务端，内容可后�
   const ct = await customer('logic-post')
   const mt = await merchant()
   const created = await api('POST', '/api/posts', { cat: '选购经验', title: '服务端话题', body: '逻辑测试内容' }, ct)
-  assert.equal(created.data.status, 'PUBLISHED')
+  assert.equal(created.data.status, 'PENDING')
+  assert.ok(!(await api('GET', '/api/posts')).data.list.some(p => p.id === created.data.id))
+  const approved = await api('POST', `/api/posts/${created.data.id}/status`, { status: 'PUBLISHED' }, mt)
+  assert.equal(approved.data.status, 'PUBLISHED')
   const liked = await api('POST', `/api/posts/${created.data.id}/like`, {}, ct)
   assert.equal(liked.data.likes, 1)
   const duplicate = await api('POST', `/api/posts/${created.data.id}/like`, {}, ct)
@@ -240,15 +256,25 @@ test('钱包下发积分规则，优惠券可由商家作废', async () => {
   assert.equal(canceled.data.status, 'CANCELED')
   const after = await api('GET', '/api/wallet', null, ct)
   assert.ok(!after.data.coupons.some(c => c.id === String(issued.data.id)))
+  const reused = await api('POST', `/api/admin/coupons/${issued.data.id}/status`, { status: 'UNUSED' }, mt)
+  assert.equal(reused.ok, false)
+  assert.equal(reused.error.code, 'coupon.invalid')
 })
 
 test('审核结果通知作者，优惠券可编辑，消息可批量已读与清空', async () => {
   const ct = await customer('logic-audit-notify')
   const mt = await merchant()
   const post = await api('POST', '/api/posts', { cat: '选购经验', title: '待审核话题', body: '审核通知测试' }, ct)
-  const review = await api('POST', '/api/reviews', { code: 'Z101', title: '待审核评价', body: '审核通知测试' }, ct)
+  const p = (await api('GET', '/api/products')).data.list.find(x => x.code === 'Z101')
+  const order = await api('POST', '/api/orders', {
+    items: [{ p, qty: 1 }], address: { name: '测试', phone: '13800138000', detail: '地址' }
+  }, ct)
+  const pay = await api('POST', `/api/orders/${order.data.no}/payment`, {}, ct)
+  await api('POST', `/api/payments/${pay.data.paymentId}/pay`, {}, ct)
+  await api('POST', '/api/reviews', { code: 'Z101', title: '待审核评价', body: '审核通知测试' }, ct)
+  const pending = (await api('GET', '/api/admin/reviews?status=PENDING', null, mt)).data.list.find(r => r.title === '待审核评价')
   await api('POST', `/api/posts/${post.data.id}/status`, { status: 'HIDDEN' }, mt)
-  await api('POST', `/api/admin/reviews/${review.data.list[0].id}/status`, { status: 'HIDDEN' }, mt)
+  await api('POST', `/api/admin/reviews/${pending.id}/status`, { status: 'HIDDEN' }, mt)
   const messages = await api('GET', '/api/messages', null, ct)
   assert.ok(messages.data.list.some(m => m.title === '话题审核结果'))
   assert.ok(messages.data.list.some(m => m.title === '评价审核结果'))

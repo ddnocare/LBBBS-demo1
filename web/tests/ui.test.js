@@ -73,9 +73,22 @@ test('admin ui exposes dialog, drawer and status pill helpers', () => {
   assert.match(js, /function esc/)
 })
 
-test('admin.js does not use window.prompt', () => {
-  const js = read('web/admin/admin.js')
-  assert.doesNotMatch(js, /window\.prompt/)
+test('native prompts are replaced and config center is wired across three clients', () => {
+  const admin = read('web/admin/admin.js')
+  const desktop = read('web/desktop.js')
+  const index = read('server/index.js')
+  const app = read('app.js')
+  const api = read('utils/api.js')
+  const configPage = read('utils/config.js')
+  assert.doesNotMatch(admin, /window\.prompt/)
+  assert.doesNotMatch(desktop, /window\.prompt/)
+  assert.match(desktop, /askText/)
+  assert.match(index, /GET \/api\/config/)
+  assert.match(index, /POST \/api\/admin\/config/)
+  assert.match(app, /api\.config\(\)/)
+  assert.match(api, /function config\(\)/)
+  assert.match(configPage, /lb-config/)
+  assert.match(admin, /运营配置/)
 })
 
 test('products support batch update', () => {
@@ -169,6 +182,35 @@ test('admin covers operations modules', () => {
   assert.match(js, /AdminUI\.pager/)
   assert.match(js, /id="cextra"/)
   assert.match(js, /api\/admin\/points-rules/)
+})
+
+test('web app templates escape untrusted dynamic fields', () => {
+  const js = read('web/app.js')
+  assert.match(js, /const productCard = p =>/)
+  assert.match(js, /data-code="\$\{esc\(p\.code\)\}"/)
+  assert.match(js, /order-no">\$\{esc\(o\.no\)\}/)
+  assert.match(js, /class="n">\$\{esc\(p\.code\)\}\$\{esc\(p\.name\)\}/)
+})
+
+test('deployment passes full payment gateway configuration into the API container', () => {
+  const compose = read('docker-compose.yml')
+  const example = read('.env.example')
+  for (const key of ['LB_OPS_TOKEN', 'LB_PAY_GATEWAY', 'LB_WECHAT_APPID', 'LB_WECHAT_MCH_ID', 'LB_WECHAT_PRIVATE_KEY', 'LB_WECHAT_CERT_SERIAL', 'LB_WECHAT_PAY_CERT', 'LB_WECHAT_API_V3_KEY', 'LB_WECHAT_NOTIFY_URL', 'LB_REDIS_MAXMEMORY_POLICY']) {
+    assert.match(compose, new RegExp(key))
+    assert.match(example, new RegExp(key))
+  }
+  assert.match(compose, /maxmemory-policy \$\{LB_REDIS_MAXMEMORY_POLICY:-noeviction\}/)
+})
+
+test('repository pins Node version and dependencies for reproducible CI', () => {
+  assert.equal(read('.nvmrc').trim(), '22.11.0')
+  assert.ok(fs.existsSync(path.join(root, 'package-lock.json')))
+  const workflow = read('.github/workflows/ci.yml')
+  assert.match(workflow, /node-version-file: \.nvmrc/)
+  assert.match(workflow, /npm ci/)
+  assert.match(workflow, /npm test/)
+  assert.match(workflow, /npm run backup:drill/)
+  assert.match(read('Dockerfile'), /FROM node:22\.11\.0-alpine/)
 })
 
 test('gateways expose points rules management', () => {
@@ -344,8 +386,29 @@ test('deployment config externalizes database backend and redis', () => {
   assert.match(index, /SIGTERM/)
   assert.match(compose, /redis:/)
   assert.match(compose, /healthcheck/)
-  assert.match(env, /LB_PAY_SECRET=change-me/)
+  assert.doesNotMatch(env, /LB_PAY_SECRET=change-me/)
+  assert.match(env, /LB_PAY_SECRET=/)
   assert.match(contracts, /rate\.limit/)
+})
+
+test('security hardening blocks forged login, price tampering and source leakage', () => {
+  const index = read('server/index.js')
+  const services = read('server/services.js')
+  const payments = read('server/payments.js')
+  const logic = read('server/logic.js')
+  const app = read('web/app.js')
+  const gateway = read('web/gateway.js')
+  const api = read('utils/api.js')
+  assert.match(index, /body\.openid/)
+  assert.match(index, /STATIC_ROOT_ALIASES/)
+  assert.doesNotMatch(services, /paymentSignature/)
+  assert.match(services, /ORDER_STATUS\.UNPAID/)
+  assert.match(payments, /includeSignature/)
+  assert.match(logic, /crypto\.randomInt\(100000/)
+  assert.match(logic, /attempts/)
+  assert.match(app, /esc\(NOTICES\[0\] \|\| ''\)/)
+  assert.match(gateway, /async function logout/)
+  assert.match(api, /async function logout/)
 })
 
 test('dashboard supports range filtering and CSV export', () => {

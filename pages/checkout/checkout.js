@@ -6,6 +6,7 @@ Page({
     items: [], subtotal: 0, total: 0, address: null, pay: 'wechat',
     coupons: [], usedCoupon: null, couponOff: 0,
     points: 0, usePoints: false, pointsOff: 0, discount: 0,
+    walletRules: { step: 100, useDivisor: 10 },
     remark: '',
     pays: [{ key: 'wechat', name: '微信支付' }, { key: 'alipay', name: '支付宝' }, { key: 'cod', name: '货到付款' }]
   },
@@ -18,7 +19,8 @@ Page({
       that.setData({
         items, address, subtotal: items.reduce((s, i) => s + i.qty * i.product.price, 0),
         coupons: g.coupons || [], usedCoupon: g.usedCoupon,
-        points: g.points || 0, usePoints: !!g.usePoints
+        points: g.points || 0, usePoints: !!g.usePoints,
+        walletRules: g.walletRules || { step: 100, useDivisor: 10 }
       }, () => that.calc())
     })
   },
@@ -26,8 +28,9 @@ Page({
     const d = this.data
     const coupon = d.coupons.find(c => String(c.id) === String(d.usedCoupon) && d.subtotal >= c.threshold)
     const couponOff = coupon ? coupon.value : 0
-    const pointsUsed = d.usePoints ? Math.floor(d.points / 100) * 100 : 0
-    const pointsOff = Math.min(pointsUsed / 10, Math.max(0, d.subtotal - couponOff))
+    const rules = d.walletRules || { step: 100, useDivisor: 10 }
+    const pointsUsed = d.usePoints ? Math.floor(d.points / rules.step) * rules.step : 0
+    const pointsOff = Math.min(pointsUsed / rules.useDivisor, Math.max(0, d.subtotal - couponOff))
     const discount = couponOff + pointsOff
     this.setData({ couponOff, pointsOff, discount, total: d.subtotal - discount })
   },
@@ -45,8 +48,11 @@ Page({
   },
   onRemark(e) { this.setData({ remark: e.detail.value }) },
   submit() {
+    if (this.submitting) return
     if (!app.globalData.logged) return wx.navigateTo({ url: '/pages/login/login' })
     if (!this.data.address) return wx.navigateTo({ url: '/pages/address/address' })
+    if (!this.data.items.length) return wx.showToast({ title: '购物车为空', icon: 'none' })
+    this.submitting = true
     const d = this.data
     const payload = {
       items: d.items.map(i => ({ product: i.product, qty: i.qty, color: i.color })),
@@ -61,7 +67,7 @@ Page({
       app.syncServer()
       wx.showToast({ title: `订单 ${saved.no} 待支付` })
       wx.redirectTo({ url: '/pages/orders/orders' })
-    }).catch(e => wx.showToast({ title: e.message, icon: 'none' }))
+    }).catch(e => wx.showToast({ title: e.message, icon: 'none' })).finally(() => { this.submitting = false })
   },
   back() { wx.navigateBack() }
 })

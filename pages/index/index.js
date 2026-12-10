@@ -1,6 +1,7 @@
 const api = require('../../utils/api.js')
 const ICONS = require('../../utils/icons.js')
 const UI = require('../../utils/ui-state.js')
+const CFG = require('../../utils/config.js')
 
 Page({
   data: {
@@ -12,11 +13,24 @@ Page({
     noticeText: '',
     showNotice: false,
     notices: [],
+    mallName: CFG.get('mallName', '萝卜BBS'),
+    sections: CFG.get('homeSections', []).reduce((acc, s) => { acc[s.key] = s; return acc }, {}),
+    aboutText: CFG.get('aboutContent', '一个关于原木家具与日常生活的分享空间。我们记录木材、工艺与真实入住案例，也欢迎你在这里发起话题、交换经验。'),
+    noticeEnabled: CFG.get('noticeBarEnabled', true),
+    adPositions: CFG.get('adPositions', []),
     status: 'loading',
     statusText: '加载中…'
   },
   onLoad() { this.loadServer() },
-  onShow() { this.loadServer() },
+  onShow() {
+    const sections = CFG.get('homeSections', []).reduce((acc, s) => { acc[s.key] = s; return acc }, {})
+    this.setData({
+      mallName: CFG.get('mallName', '萝卜BBS'), sections,
+      aboutText: CFG.get('aboutContent', '一个关于原木家具与日常生活的分享空间。我们记录木材、工艺与真实入住案例，也欢迎你在这里发起话题、交换经验。'),
+      noticeEnabled: CFG.get('noticeBarEnabled', true), adPositions: CFG.get('adPositions', [])
+    })
+    this.loadServer()
+  },
   loadServer() {
     const that = this
     UI.setStatus(this, 'loading')
@@ -47,6 +61,10 @@ Page({
   },
   retry() { UI.retry(this) },
   showNotice() { wx.navigateTo({ url: '/pages/notice/notice' }) },
+  goAd(e) {
+    const url = e.currentTarget.dataset.url
+    if (url && url.charAt(0) === '/') wx.navigateTo({ url })
+  },
   hideNotice() { this.setData({ showNotice: false }) },
   noop() {},
   goCategory(e) {

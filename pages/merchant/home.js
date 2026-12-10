@@ -7,9 +7,9 @@ Page({
       this.setData({ merchant: false })
       return
     }
-    this.setData({ merchant: true })
-    api.dashboard().then(d => this.setData({ stats: d }))
-      .catch(e => wx.showToast({ title: e.message, icon: 'none' }))
+    this.setData({ merchant: true, uiStatus: 'loading', uiText: '' })
+    api.dashboard().then(d => this.setData({ stats: d, uiStatus: 'ready', uiText: '' }))
+      .catch(e => this.setData({ uiStatus: 'error', uiText: e.message || '看板加载失败' }))
   },
   goOrders() { wx.navigateTo({ url: '/pages/merchant/orders' }) },
   goAfterSales() { wx.navigateTo({ url: '/pages/merchant/aftersales/aftersales' }) },

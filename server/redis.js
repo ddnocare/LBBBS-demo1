@@ -1,4 +1,5 @@
 const net = require('node:net')
+const crypto = require('node:crypto')
 const config = require('./config.js')
 
 const enabled = config.redis.enabled
@@ -8,6 +9,7 @@ let connecting = null
 let buffer = Buffer.alloc(0)
 let queue = []
 let reconnectTimer = null
+let reconnectAttempts = 0
 let closed = false
 
 let target = null
@@ -101,7 +103,9 @@ function clearReconnect() {
 
 function scheduleReconnect() {
   if (closed || reconnectTimer) return
-  reconnectTimer = setTimeout(() => { reconnectTimer = null; connect().catch(() => {}) }, 2000)
+  reconnectAttempts = Math.min(reconnectAttempts + 1, 6)
+  const delay = Math.min(30000, 500 * Math.pow(2, reconnectAttempts - 1))
+  reconnectTimer = setTimeout(() => { reconnectTimer = null; connect().catch(() => {}) }, delay)
 }
 
 function connect() {
@@ -112,13 +116,21 @@ function connect() {
     let settled = false
     socket = net.createConnection({ host: target.host, port: target.port })
     socket.setNoDelay(true)
-    socket.once('connect', () => {
-      connected = true
-      clearReconnect()
-      settled = true
-      resolve()
-      if (target.password) command('AUTH', target.password).catch(() => {})
-      if (target.db) command('SELECT', String(target.db)).catch(() => {})
+    socket.once('connect', async () => {
+      try {
+        if (target.password) await command('AUTH', target.password)
+        if (target.db) await command('SELECT', String(target.db))
+        connected = true
+        reconnectAttempts = 0
+        clearReconnect()
+        settled = true
+        resolve()
+      } catch (err) {
+        connected = false
+        settled = true
+        try { socket.destroy() } catch (e) {}
+        reject(err)
+      }
     })
     socket.on('data', chunk => { buffer = Buffer.concat([buffer, chunk]); drain() })
     socket.on('error', err => {
@@ -156,16 +168,56 @@ const set = (key, value, ttlMs) => ttlMs > 0
 async function allow(key, max, windowMs) {
   if (!enabled || !config.rateLimit.enabled || !target) return true
   try {
-    const count = await command('INCR', keyOf(key))
-    if (count === 1) await command('PEXPIRE', keyOf(key), Math.floor(windowMs))
+    const script = "local c=redis.call('INCR',KEYS[1]) if c==1 then redis.call('PEXPIRE',KEYS[1],ARGV[1]) end return c"
+    const count = await command('EVAL', script, '1', keyOf(key), Math.floor(windowMs))
     return Number(count) <= max
   } catch (e) {
-    return true
+    console.warn('[redis] 限流不可用，按配置处理:', config.rateLimitFailOpen ? '放行' : '拒绝')
+    return config.rateLimitFailOpen
   }
 }
 
 function status() {
-  return { enabled, connected, prefix: config.redis.prefix }
+  return { enabled, connected: connected && !closed, prefix: config.redis.prefix }
+}
+
+const localLocks = new Map()
+function pruneLocalLocks() {
+  const nowMs = Date.now()
+  for (const [k, v] of localLocks) if (v.expires <= nowMs) localLocks.delete(k)
+}
+async function acquireLock(key, ttlMs = 10000) {
+  const lockKey = 'lock:' + key
+  const token = crypto.randomUUID()
+  pruneLocalLocks()
+  if (!enabled || !target) {
+    if (localLocks.has(lockKey)) return null
+    localLocks.set(lockKey, { token, expires: Date.now() + ttlMs })
+    return token
+  }
+  try {
+    const ok = await command('SET', keyOf(lockKey), token, 'NX', 'PX', String(ttlMs))
+    return ok === 'OK' || ok === true || ok === 1 ? token : null
+  } catch (e) {
+    if (localLocks.has(lockKey)) return null
+    localLocks.set(lockKey, { token, expires: Date.now() + ttlMs })
+    return token
+  }
+}
+
+async function releaseLock(key, token) {
+  const lockKey = 'lock:' + key
+  pruneLocalLocks()
+  const local = localLocks.get(lockKey)
+  if (local) {
+    if (local.token === token) localLocks.delete(lockKey)
+    return
+  }
+  if (!enabled || !target) return
+  try {
+    const script = "if redis.call('get',KEYS[1]) == ARGV[1] then return redis.call('del',KEYS[1]) else return 0 end"
+    await command('EVAL', script, '1', keyOf(lockKey), token)
+  } catch (e) {}
 }
 
 function close() {
@@ -175,4 +227,4 @@ function close() {
   connected = false
 }
 
-module.exports = { enabled, get, set, del, allow, status, close, command }
+module.exports = { enabled, get, set, del, allow, acquireLock, releaseLock, status, close, command }
